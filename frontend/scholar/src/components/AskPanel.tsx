@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import type { FormEvent, KeyboardEvent } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { CSSProperties, FormEvent, KeyboardEvent } from "react";
 import { getModels, streamAskQuestion } from "../api";
 import type { ModelInfo, Paper, Source, Step, Turn } from "../types";
 import BrandMark from "./BrandMark";
@@ -11,114 +11,138 @@ interface Props {
   onBack: () => void;
 }
 
+const EXCERPT_PREVIEW = 260;
+
+const STATUS_LABEL: Record<string, string> = {
+  queued: "waiting",
+  processing: "indexing",
+  failed: "failed",
+};
+
 function suggestionsFor(count: number) {
   const one = count === 1;
   return [
     {
       q: one ? "Who wrote this paper, and where are they from?" : "Who wrote each of these papers?",
-      hint: "Authors and affiliations",
+      hint: "authors and affiliations",
     },
     {
       q: one ? "What problem does this paper set out to solve?" : "What problem does each paper set out to solve?",
-      hint: "Motivation",
+      hint: "motivation",
     },
     {
       q: one ? "Summarise the method in a few sentences." : "How do their methods differ?",
-      hint: one ? "Approach" : "Comparison",
+      hint: one ? "approach" : "comparison",
     },
-    { q: "What are the main results and limitations?", hint: "Findings" },
+    { q: "What are the main results and limitations?", hint: "findings" },
   ];
 }
 
-const STATUS_LABEL: Record<string, string> = {
-  queued: "Waiting to index",
-  processing: "Indexing",
-  failed: "Couldn't index",
-};
+/* ── icons ───────────────────────────────────────────────────────────── */
 
-const EXCERPT_PREVIEW = 240;
-
-/* ── small icons ─────────────────────────────────────────────────────── */
-
-const Check = () => (
-  <svg width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+const Tick = () => (
+  <svg className="tick" viewBox="0 0 12 12" fill="none" aria-hidden="true">
     <path d="M2.5 6.2 5 8.6l4.5-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
-const Dot = () => (
-  <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-    <circle cx="6" cy="6" r="2.5" fill="currentColor" />
-  </svg>
-);
 const Chevron = () => (
-  <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
+  <svg width="9" height="9" viewBox="0 0 10 10" fill="none" aria-hidden="true">
     <path d="M3.5 2 6.5 5l-3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
 
-/* ── pieces of a turn ────────────────────────────────────────────────── */
+/* ── pieces ──────────────────────────────────────────────────────────── */
 
-function Trail({ steps, live }: { steps: Step[]; live: boolean }) {
-  if (steps.length === 0) return null;
-
-  const list = (
+function StepList({ steps, live }: { steps: Step[]; live: boolean }) {
+  return (
     <div className="trail-live">
       {steps.map((s, i) => {
         const current = live && i === steps.length - 1;
         return (
           <div key={i} className={`trail-step${current ? " current" : ""}`}>
-            {current ? <span className="spinner" aria-hidden="true" /> : <Dot />}
+            {current ? <span className="spinner" aria-hidden="true" /> : <span className="trail-dot" />}
             <span>{s.text}</span>
           </div>
         );
       })}
     </div>
   );
+}
 
-  if (live) return <div className="trail" aria-live="polite">{list}</div>;
-
+/** Shown while the agent is searching: pages being read, plus live steps. */
+function Reading({ steps }: { steps: Step[] }) {
   return (
-    <div className="trail">
-      <details>
-        <summary>
-          <Chevron />
-          {steps.length} step{steps.length === 1 ? "" : "s"} taken
-        </summary>
-        {list}
-      </details>
+    <div className="reading" aria-live="polite">
+      <div className="reading-pages" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+      </div>
+      {steps.length > 0 ? (
+        <StepList steps={steps} live />
+      ) : (
+        <div className="trail-live">
+          <div className="trail-step current">
+            <span className="spinner" aria-hidden="true" />
+            <span>Reading your papers</span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-function SourceItem({ s, n }: { s: Source; n: number }) {
+function RefCard({ s, n }: { s: Source; n: number }) {
   const [open, setOpen] = useState(false);
   const text = s.excerpt.trim();
   const long = text.length > EXCERPT_PREVIEW;
   const shown = open || !long ? text : `${text.slice(0, EXCERPT_PREVIEW).trimEnd()}…`;
-
   return (
-    <div className="source">
-      <span className="source-n">{n}</span>
+    <div className="ref-card" style={{ "--i": n - 1 } as CSSProperties}>
+      <span className="ref-n">[{n}]</span>
       <div>
-        <p className="source-paper">
+        <p className="ref-paper">
           {s.paper_name}
           {s.section && `, ${s.section}`}
         </p>
-        <p className="source-excerpt">
+        <p className="ref-excerpt">
           <mark>{shown}</mark>
         </p>
         {long && (
           <button
             type="button"
-            className="btn-text source-toggle"
+            className="btn-text ref-toggle"
             onClick={() => setOpen((o) => !o)}
             aria-expanded={open}
           >
-            {open ? "Show less" : "Show full passage"}
+            {open ? "show less" : "show full passage"}
           </button>
         )}
       </div>
     </div>
+  );
+}
+
+function References({ turn, n, live }: { turn: Turn; n: number; live: boolean }) {
+  return (
+    <>
+      <p className="ref-head">
+        <b>Q{n}</b>
+        <span>{turn.question}</span>
+      </p>
+      {live && turn.sources.length === 0 ? (
+        <>
+          <div className="ref-skel"><i /><i /><i style={{ width: "80%" }} /></div>
+          <div className="ref-skel"><i /><i style={{ width: "70%" }} /></div>
+        </>
+      ) : turn.sources.length > 0 ? (
+        turn.sources.map((s, i) => <RefCard key={`${s.paper_id}-${i}`} s={s} n={i + 1} />)
+      ) : (
+        <p className="ref-none">
+          {turn.error ? "No passages, the question didn’t complete." : "No passages were returned for this answer."}
+        </p>
+      )}
+    </>
   );
 }
 
@@ -135,12 +159,12 @@ function CopyButton({ text }: { text: string }) {
         });
       }}
     >
-      {done ? "Copied" : "Copy answer"}
+      {done ? "copied" : "copy answer"}
     </button>
   );
 }
 
-/* ── main panel ──────────────────────────────────────────────────────── */
+/* ── main ────────────────────────────────────────────────────────────── */
 
 export default function AskPanel({ papers, initialFocusId, onBack }: Props) {
   const [excluded, setExcluded] = useState<Set<string>>(() => {
@@ -155,26 +179,14 @@ export default function AskPanel({ papers, initialFocusId, onBack }: Props) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [busy, setBusy] = useState(false);
   const [models, setModels] = useState<ModelInfo | null>(null);
-  const [filter, setFilter] = useState("");
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const [linked, setLinked] = useState<string | null>(null);
+  const scrollerRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const donePapers = papers.filter((p) => p.status === "done");
-  const selectedIds = donePapers
-    .map((p) => p.paper_id)
-    .filter((id) => !excluded.has(id));
+  const selectedIds = donePapers.map((p) => p.paper_id).filter((id) => !excluded.has(id));
   const canAsk = selectedIds.length > 0 && !busy;
-
-  const visiblePapers = useMemo(() => {
-    const f = filter.trim().toLowerCase();
-    if (!f) return papers;
-    return papers.filter(
-      (p) =>
-        p.paper_title.toLowerCase().includes(f) ||
-        (p.paper_authors ?? "").toLowerCase().includes(f),
-    );
-  }, [papers, filter]);
+  const allOn = donePapers.length > 0 && selectedIds.length === donePapers.length;
 
   function toggle(id: string) {
     setExcluded((prev) => {
@@ -194,15 +206,17 @@ export default function AskPanel({ papers, initialFocusId, onBack }: Props) {
     textareaRef.current?.focus();
   }, []);
 
+  // Follow the newest turn while it streams.
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    const el = scrollerRef.current;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
   }, [turns]);
 
   function grow() {
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 180)}px`;
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
   }
 
   function onKey(e: KeyboardEvent<HTMLTextAreaElement>) {
@@ -231,7 +245,6 @@ export default function AskPanel({ papers, initialFocusId, onBack }: Props) {
       if (ta) ta.style.height = "auto";
     }
     setBusy(true);
-    setSidebarOpen(false);
 
     // Client-side safety net. The server caps each model attempt at 35 s
     // (primary, then fallback), so this only fires if the server hangs.
@@ -268,18 +281,11 @@ export default function AskPanel({ papers, initialFocusId, onBack }: Props) {
     void handleSend();
   }
 
-  const scopeText =
-    donePapers.length === 0
-      ? "No papers are ready yet"
-      : selectedIds.length === donePapers.length
-        ? `All ${donePapers.length} paper${donePapers.length === 1 ? "" : "s"} selected`
-        : `${selectedIds.length} of ${donePapers.length} selected`;
-
   const placeholder =
     donePapers.length === 0
       ? "Waiting for a paper to finish indexing"
       : selectedIds.length === 0
-        ? "Select at least one paper to ask about"
+        ? "Select at least one paper above"
         : selectedIds.length === 1
           ? `Ask about ${donePapers.find((p) => p.paper_id === selectedIds[0])?.paper_title ?? "this paper"}`
           : `Ask across ${selectedIds.length} papers`;
@@ -288,251 +294,262 @@ export default function AskPanel({ papers, initialFocusId, onBack }: Props) {
 
   return (
     <div className="ask-page">
-      <header className="ask-header">
-        <div className="ask-header-left">
-          <button className="ask-back" onClick={onBack} type="button">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      {/* ── polybar: three separate modules ── */}
+      <header className="polybar">
+        <div className="mod mod-brand">
+          <button className="mod-back" onClick={onBack} type="button" aria-label="Back to library">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
               <path d="M10 3.5 5.5 8l4.5 4.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
-            Library
+            library
           </button>
+          <span className="mod-sep" aria-hidden="true" />
           <span className="brand">
             <BrandMark />
             Scholar
           </span>
-          <button
-            type="button"
-            className="sidebar-toggle"
-            onClick={() => setSidebarOpen((o) => !o)}
-            aria-expanded={sidebarOpen}
-            aria-controls="paper-sidebar"
-          >
-            Papers ({selectedIds.length})
-          </button>
         </div>
+
+        <div className="mod mod-papers" role="group" aria-label="Papers to search">
+          <span className="mod-label">papers</span>
+          <div className="chips">
+            {donePapers.length > 1 && (
+              <button
+                type="button"
+                className={`chip${allOn ? " on" : ""}`}
+                onClick={() =>
+                  setExcluded(allOn ? new Set(donePapers.map((p) => p.paper_id)) : new Set())
+                }
+                aria-pressed={allOn}
+              >
+                <span>all {donePapers.length}</span>
+              </button>
+            )}
+            {papers.length === 0 && <span className="dim">none yet</span>}
+            {papers.map((p) => {
+              const isDone = p.status === "done";
+              const on = isDone && !excluded.has(p.paper_id);
+              return (
+                <button
+                  key={p.paper_id}
+                  type="button"
+                  className={`chip${on ? " on" : ""}`}
+                  disabled={!isDone}
+                  aria-pressed={on}
+                  title={
+                    isDone
+                      ? `${p.paper_title}${p.paper_authors ? `\n${p.paper_authors}` : ""}`
+                      : `${p.paper_title} (${STATUS_LABEL[p.status] ?? p.status})`
+                  }
+                  onClick={() => toggle(p.paper_id)}
+                >
+                  {on && <Tick />}
+                  <span>{p.paper_title}</span>
+                  {!isDone && <span>({STATUS_LABEL[p.status] ?? p.status})</span>}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         {models && (
-          <p className="ask-models">
-            Answers by <b>{models.primary}</b>
+          <div className="mod mod-models">
+            <span className="mod-label">model</span>
+            <b>{models.primary}</b>
             {models.fallback && (
               <>
-                , with <b>{models.fallback}</b> as backup
+                <span className="dim">backup</span>
+                <b>{models.fallback}</b>
               </>
             )}
-          </p>
+          </div>
         )}
       </header>
 
-      <section className={`chat-section${sidebarOpen ? " sidebar-open" : ""}`}>
-        {/* ── Sidebar: which papers to search ── */}
-        <aside className="paper-sidebar" id="paper-sidebar" aria-label="Papers to search">
-          <div className="sidebar-header">
-            <div className="sidebar-row">
-              <span className="sidebar-label">Search in</span>
-              {donePapers.length > 1 && (
-                <span className="sidebar-bulk">
-                  <button type="button" className="btn-text" onClick={() => setExcluded(new Set())}>
-                    All
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-text"
-                    onClick={() => setExcluded(new Set(donePapers.map((p) => p.paper_id)))}
-                  >
-                    None
-                  </button>
-                </span>
-              )}
+      {/* ── two panels sharing one scroll ── */}
+      <section className="workspace">
+        <div className="paper panel-bg refs" aria-hidden="true" />
+        <div className="paper panel-bg conv" aria-hidden="true" />
+
+        <div className="scroller" ref={scrollerRef}>
+          <div className="rows">
+            <div className="col-head refs">
+              <span><span className="addr">0x01</span>references</span>
+              <span>
+                {(() => {
+                  const total = turns.reduce((n, t) => n + t.sources.length, 0);
+                  return `${total} passage${total === 1 ? "" : "s"}`;
+                })()}
+              </span>
             </div>
-            <p className="sidebar-tally">{scopeText}</p>
-            {papers.length > 5 && (
-              <input
-                className="sidebar-search"
-                type="search"
-                placeholder="Filter by title or author"
-                value={filter}
-                onChange={(e) => setFilter(e.target.value)}
-                aria-label="Filter papers"
-              />
-            )}
-          </div>
+            <div className="col-head conv">
+              <span><span className="addr">0x02</span>conversation</span>
+              <span>{selectedIds.length} of {donePapers.length} papers</span>
+            </div>
 
-          {papers.length === 0 ? (
-            <p className="sidebar-empty">No papers yet. Go back to the library to add one.</p>
-          ) : visiblePapers.length === 0 ? (
-            <p className="sidebar-empty">No papers match “{filter}”.</p>
-          ) : (
-            <ul className="sidebar-papers">
-              {visiblePapers.map((p) => {
-                const isDone = p.status === "done";
-                const on = isDone && !excluded.has(p.paper_id);
-                return (
-                  <li
-                    key={p.paper_id}
-                    className={`sp${isDone ? " sp-done" : " sp-muted"}${on ? " sp-on" : ""}`}
-                    role={isDone ? "checkbox" : undefined}
-                    aria-checked={isDone ? on : undefined}
-                    aria-disabled={isDone ? undefined : true}
-                    tabIndex={isDone ? 0 : -1}
-                    onClick={() => isDone && toggle(p.paper_id)}
-                    onKeyDown={(e) => {
-                      if (isDone && (e.key === "Enter" || e.key === " ")) {
-                        e.preventDefault();
-                        toggle(p.paper_id);
-                      }
-                    }}
-                  >
-                    <span className="sp-check" aria-hidden="true">
-                      {isDone && <Check />}
-                    </span>
-                    <span>
-                      <p className="sp-title">{p.paper_title}</p>
-                      <p className="sp-meta">
-                        {isDone
-                          ? p.paper_authors || (p.chunks != null ? `${p.chunks} passages` : "Ready")
-                          : STATUS_LABEL[p.status] ?? p.status}
-                      </p>
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </aside>
-
-        {/* ── Conversation ── */}
-        <div className="chat-pane">
-          <div className="chat-scroll">
-            <div className="chat-column">
-              {turns.length === 0 ? (
-                <div className="chat-empty">
-                  <h2>
-                    {selectedIds.length === 1
-                      ? "What would you like to know about this paper?"
-                      : "What would you like to know?"}
-                  </h2>
-                  <p>
-                    Answers come only from the papers you select, with the
-                    passages they’re based on. Try one of these to start.
-                  </p>
-                  <div className="suggestions">
-                    {suggestionsFor(selectedIds.length).map((s) => (
-                      <button
-                        key={s.q}
-                        type="button"
-                        className="suggestion"
-                        disabled={!canAsk}
-                        onClick={() => void handleSend(s.q)}
-                      >
-                        {s.q}
-                        <span>{s.hint}</span>
-                      </button>
-                    ))}
+            {turns.length === 0 ? (
+              <div className="turn">
+                <div className="cell cell-refs">
+                  <div className="refs-empty">
+                    <svg width="52" height="40" viewBox="0 0 52 40" fill="none" aria-hidden="true">
+                      <rect x="1" y="5" width="24" height="32" rx="2" stroke="currentColor" />
+                      <rect x="14" y="1" width="24" height="32" rx="2" fill="#181818" stroke="currentColor" />
+                      <path d="M19 10h14M19 15h14M19 20h9" stroke="currentColor" />
+                      <path d="M19 25h12" stroke="#e3b341" strokeWidth="3" opacity=".6" />
+                    </svg>
+                    The passages each answer is based on appear here, level
+                    with the answer they support.
                   </div>
                 </div>
-              ) : (
-                turns.map((turn) => {
-                  const live = busy && turn.id === lastId;
-                  return (
-                    <article key={turn.id} className="turn">
-                      <p className="turn-q">{turn.question}</p>
+                <div className="cell cell-conv">
+                  <div className="chat-empty">
+                    <h2>
+                      {selectedIds.length === 1
+                        ? "What would you like to know about this paper?"
+                        : "What would you like to know?"}
+                    </h2>
+                    <p>Answers come only from the papers selected above. Try one of these to start.</p>
+                    <div className="suggestions">
+                      {suggestionsFor(selectedIds.length).map((s, i) => (
+                        <button
+                          key={s.q}
+                          type="button"
+                          className="suggestion"
+                          style={{ "--i": i } as CSSProperties}
+                          disabled={!canAsk}
+                          onClick={() => void handleSend(s.q)}
+                        >
+                          {s.q}
+                          <span>{s.hint}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              turns.map((turn, idx) => {
+                const live = busy && turn.id === lastId;
+                const searching = live && turn.answer === null && !turn.error;
+                const n = idx + 1;
+                const hover = {
+                  onMouseEnter: () => setLinked(turn.id),
+                  onMouseLeave: () => setLinked((cur) => (cur === turn.id ? null : cur)),
+                };
+                return (
+                  <div key={turn.id} className={`turn${linked === turn.id ? " linked" : ""}`}>
+                    <div className="cell cell-refs" {...hover}>
+                      <References turn={turn} n={n} live={live} />
+                    </div>
 
-                      <Trail steps={turn.steps} live={live && turn.answer === null && !turn.error} />
+                    <div className="cell cell-conv" {...hover}>
+                      <div className="msg-user">{turn.question}</div>
 
-                      {turn.error ? (
-                        <div className="turn-error" role="alert">
-                          <span>{turn.error}</span>
-                          <button
-                            type="button"
-                            className="btn btn-quiet btn-sm"
-                            disabled={!canAsk}
-                            onClick={() => void handleSend(turn.question)}
-                          >
-                            Try again
-                          </button>
-                        </div>
-                      ) : turn.answer === null ? (
-                        <div className="typing" aria-label="Writing the answer">
-                          <span />
-                          <span />
-                          <span />
-                        </div>
-                      ) : (
-                        <>
-                          <div className={`answer${live ? " streaming" : ""}`}>
-                            <Markdown text={turn.answer} />
+                      <article className="msg-bot">
+                        <p className="who">
+                          <span>scholar</span>
+                          <span>Q{n}</span>
+                        </p>
+
+                        {searching ? (
+                          <Reading steps={turn.steps} />
+                        ) : (
+                          turn.steps.length > 0 && (
+                            <div className="trail">
+                              <details>
+                                <summary>
+                                  <Chevron />
+                                  {turn.steps.length} step{turn.steps.length === 1 ? "" : "s"} taken
+                                </summary>
+                                <StepList steps={turn.steps} live={false} />
+                              </details>
+                            </div>
+                          )
+                        )}
+
+                        {turn.error ? (
+                          <div className="turn-error" role="alert">
+                            <span>{turn.error}</span>
+                            <button
+                              type="button"
+                              className="btn btn-primary btn-sm"
+                              disabled={!canAsk}
+                              onClick={() => void handleSend(turn.question)}
+                            >
+                              Try again
+                            </button>
                           </div>
+                        ) : (
+                          turn.answer !== null && (
+                            <>
+                              <div className={`answer${live ? " streaming" : ""}`}>
+                                <Markdown text={turn.answer} />
+                              </div>
+                              {!live && turn.sources.length > 0 && (
+                                <div className="inline-refs">
+                                  {turn.sources.map((s, i) => (
+                                    <RefCard key={`${s.paper_id}-${i}`} s={s} n={i + 1} />
+                                  ))}
+                                </div>
+                              )}
+                              {!live && (
+                                <div className="turn-meta">
+                                  <span>
+                                    {turn.model ? `answered by ${turn.model}` : "reused from an earlier answer"}
+                                    {turn.sources.length > 0 &&
+                                      `, ${turn.sources.length} passage${turn.sources.length === 1 ? "" : "s"}`}
+                                  </span>
+                                  <span className="turn-actions">
+                                    <CopyButton text={turn.answer} />
+                                  </span>
+                                </div>
+                              )}
+                            </>
+                          )
+                        )}
+                      </article>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
 
-                          {!live && turn.sources.length > 0 && (
-                            <div className="sources">
-                              <p className="sources-label">
-                                Based on {turn.sources.length} passage
-                                {turn.sources.length === 1 ? "" : "s"}
-                              </p>
-                              {turn.sources.map((s, i) => (
-                                <SourceItem key={`${s.paper_id}-${i}`} s={s} n={i + 1} />
-                              ))}
-                            </div>
-                          )}
-
-                          {!live && (
-                            <div className="turn-meta">
-                              <span>
-                                {turn.model
-                                  ? `Answered by ${turn.model}`
-                                  : "Reused from an earlier answer"}
-                              </span>
-                              <span className="turn-actions">
-                                <CopyButton text={turn.answer} />
-                              </span>
-                            </div>
-                          )}
-                        </>
-                      )}
-                    </article>
-                  );
-                })
+        <div className="composer">
+          <form className="chat-form" onSubmit={onSubmit}>
+            <textarea
+              ref={textareaRef}
+              className="chat-textarea"
+              rows={1}
+              value={question}
+              onChange={(e) => {
+                setQuestion(e.target.value);
+                grow();
+              }}
+              onKeyDown={onKey}
+              placeholder={placeholder}
+              disabled={selectedIds.length === 0 && !busy}
+              aria-label="Your question"
+            />
+            <button
+              type="submit"
+              className="chat-send"
+              disabled={!question.trim() || !canAsk}
+              aria-label={busy ? "Waiting for the answer" : "Send question"}
+            >
+              {busy ? (
+                <span className="spinner" aria-hidden="true" />
+              ) : (
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
               )}
-              <div ref={bottomRef} aria-hidden="true" />
-            </div>
-          </div>
-
-          <div className="composer">
-            <div className="composer-inner">
-              <form className="chat-form" onSubmit={onSubmit}>
-                <textarea
-                  ref={textareaRef}
-                  className="chat-textarea"
-                  rows={1}
-                  value={question}
-                  onChange={(e) => {
-                    setQuestion(e.target.value);
-                    grow();
-                  }}
-                  onKeyDown={onKey}
-                  placeholder={placeholder}
-                  disabled={selectedIds.length === 0 && !busy}
-                  aria-label="Your question"
-                />
-                <button
-                  type="submit"
-                  className="chat-send"
-                  disabled={!question.trim() || !canAsk}
-                  aria-label={busy ? "Waiting for the answer" : "Send question"}
-                >
-                  {busy ? (
-                    <span className="spinner" aria-hidden="true" />
-                  ) : (
-                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                      <path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                  )}
-                </button>
-              </form>
-              <p className="chat-hint">
-                <kbd>Enter</kbd> to send, <kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line
-              </p>
-            </div>
-          </div>
+            </button>
+          </form>
+          <p className="chat-hint">
+            <kbd>Enter</kbd> to send, <kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line
+          </p>
         </div>
       </section>
     </div>

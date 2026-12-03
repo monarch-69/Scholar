@@ -140,7 +140,7 @@ export default function IndexForm({ onAccepted }: Props) {
   const sent = percent >= 100;
 
   return (
-    <div className="card" id="add">
+    <div className="paper card" id="add">
       <h3>Add a paper</h3>
       <p className="sub">
         Use a PDF with selectable text. Scanned pages can't be read yet.

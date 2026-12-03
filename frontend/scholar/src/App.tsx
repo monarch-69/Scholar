@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import AskPanel from "./components/AskPanel";
 import BrandMark from "./components/BrandMark";
+import FeedbackDialog from "./components/FeedbackDialog";
 import HeroDemo from "./components/HeroDemo";
 import IndexForm from "./components/IndexForm";
 import Library from "./components/Library";
@@ -15,39 +16,36 @@ type View = "home" | "ask";
 const STEPS = [
   {
     title: "Upload",
-    body: "The PDF is accepted right away and indexed in the background, so you can keep adding papers.",
+    body: "The PDF is accepted at once and indexed in the background, so you can keep adding papers while earlier ones are processed.",
   },
   {
     title: "Split into passages",
-    body: "The text is read in order and cut into overlapping passages, so no sentence loses its context.",
+    body: "The text is read in order and cut into overlapping passages, so no sentence loses the context around it.",
   },
   {
     title: "Keep the title page whole",
-    body: "Title, authors and affiliations stay together. Ask who wrote a paper and you get the authors, not the abstract.",
+    body: "Title, authors and affiliations are stored together. Ask who wrote a paper and you get the authors, not the abstract.",
     key: true,
   },
   {
     title: "Answer with sources",
-    body: "When you ask, Scholar searches the passages, answers from what it finds, and shows you where each answer came from.",
+    body: "Scholar searches the passages, answers only from what it finds, and shows each passage next to the answer it supports.",
   },
 ];
 
-function useScrolled(threshold = 8): boolean {
-  const [scrolled, setScrolled] = useState(false);
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > threshold);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, [threshold]);
-  return scrolled;
+function SectionTitle({ addr, children }: { addr: string; children: string }) {
+  return (
+    <h2 className="section-title">
+      <span className="addr">{addr}</span> {children} <span className="rule" />
+    </h2>
+  );
 }
 
 export default function App() {
   const [papers, setPapers] = useState<Paper[]>([]);
   const [view, setView] = useState<View>("home");
   const [askFocusId, setAskFocusId] = useState<string | undefined>();
-  const scrolled = useScrolled();
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
 
   const updatePaper = useCallback((paperId: string, patch: PaperPatch) => {
     setPapers((prev) => {
@@ -103,90 +101,80 @@ export default function App() {
 
   const ready = papers.filter((p) => p.status === "done").length;
 
-  /* ── Ask page ── */
   if (view === "ask") {
-    return (
-      <AskPanel papers={papers} initialFocusId={askFocusId} onBack={goHome} />
-    );
+    return <AskPanel papers={papers} initialFocusId={askFocusId} onBack={goHome} />;
   }
 
-  /* ── Home page ── */
   return (
     <div className="home-page">
-      <header className={`nav${scrolled ? " scrolled" : ""}`}>
-        <div className="wrap nav-inner">
-          <a className="brand" href="#top">
-            <BrandMark />
-            Scholar
-          </a>
-          <nav className="nav-links" aria-label="Main">
-            <a href="#library">Library</a>
-            <a href="#how">How it works</a>
-            <button
-              className="btn btn-primary btn-sm"
-              type="button"
-              onClick={() => openAsk()}
-              disabled={ready === 0}
-              title={ready === 0 ? "Add a paper first" : undefined}
-            >
-              Ask your papers
-            </button>
-          </nav>
+      <header className="nav">
+        <div className="wrap">
+          <div className="nav-inner">
+            <a className="brand" href="#top">
+              <BrandMark />
+              Scholar
+            </a>
+            <nav className="nav-links" aria-label="Main">
+              <a href="#library">~/library</a>
+              <a href="#how">~/how-it-works</a>
+              <button
+                className="btn btn-primary btn-sm"
+                type="button"
+                onClick={() => openAsk()}
+                disabled={ready === 0}
+                title={ready === 0 ? "Add a paper first" : undefined}
+              >
+                Ask your papers
+              </button>
+            </nav>
+          </div>
         </div>
       </header>
 
       <main id="top">
-        <section className="wrap hero">
-          <div>
-            <h1>
-              Ask your papers.
-              <span>Check every answer.</span>
-            </h1>
-            <p className="hero-lede">
-              Upload research papers as PDFs and ask about them in plain
-              language. Scholar answers only from your papers and shows the
-              passage each answer came from.
-            </p>
-            <div className="hero-actions">
-              {ready > 0 ? (
-                <>
-                  <button
-                    className="btn btn-primary"
-                    type="button"
-                    onClick={() => openAsk()}
-                  >
-                    Ask your papers
-                  </button>
-                  <a className="btn btn-quiet" href="#add">
-                    Add a paper
+        <section className="section hero-section">
+          <span className="watermark" aria-hidden="true">0x00</span>
+          <div className="wrap hero">
+            <div>
+              <h1>
+                <span>Ask your papers.</span>
+                <span>Check every answer.</span>
+              </h1>
+              <p className="hero-lede">
+                Upload research papers as PDFs and ask about them in plain
+                language. Scholar answers only from your papers and shows the
+                passage each answer came from.
+              </p>
+              <div className="hero-actions">
+                {ready > 0 ? (
+                  <>
+                    <button className="btn btn-primary" type="button" onClick={() => openAsk()}>
+                      Ask your papers
+                    </button>
+                    <a className="btn btn-quiet" href="#add">
+                      Add a paper
+                    </a>
+                  </>
+                ) : (
+                  <a className="btn btn-primary" href="#add">
+                    Add your first paper
                   </a>
-                </>
-              ) : (
-                <a className="btn btn-primary" href="#add">
-                  Add your first paper
-                </a>
-              )}
+                )}
+              </div>
+              <p className="hero-note">
+                {ready > 0
+                  ? `${ready} paper${ready === 1 ? " is" : "s are"} ready to ask`
+                  : "Text-based PDFs up to 10 MB"}
+              </p>
             </div>
-            <p className="hero-note">
-              {ready > 0
-                ? `${ready} paper${ready === 1 ? " is" : "s are"} ready to ask.`
-                : "Text-based PDFs up to 10 MB."}
-            </p>
+            <HeroDemo />
           </div>
-
-          <HeroDemo />
         </section>
 
         <section className="section" id="library">
+          <span className="watermark" aria-hidden="true">0x01</span>
           <div className="wrap">
-            <div className="section-head">
-              <h2>Your library</h2>
-              <p>
-                Add papers on the left. Each one is indexed in the background,
-                and you can ask about it as soon as it’s ready, on its own or
-                together with the rest.
-              </p>
-            </div>
+            <SectionTitle addr="0x01">library</SectionTitle>
             <div className="library-grid">
               <IndexForm onAccepted={onAccepted} />
               <Library
@@ -200,35 +188,66 @@ export default function App() {
         </section>
 
         <section className="section" id="how">
+          <span className="watermark" aria-hidden="true">0x02</span>
           <div className="wrap">
-            <div className="section-head">
-              <h2>How it works</h2>
-              <p>
-                Four steps from PDF to answer. The third is the one most tools
-                skip, and the reason questions about authorship land.
+            <SectionTitle addr="0x02">how it works</SectionTitle>
+            <article className="paper method">
+              <div className="paper-running">
+                <span>Scholar</span>
+                <span>Method</span>
+              </div>
+              <h3 className="method-title">From PDF to a Cited Answer</h3>
+              <p className="method-sub">Four steps, run for every paper you add</p>
+              <div className="method-abstract">
+                <h3>Abstract</h3>
+                <p>
+                  Scholar is a question-answering tool for research papers. It
+                  indexes each PDF into passages, keeps the title page intact,
+                  and answers questions using only those passages. Every answer
+                  is shown with the passages it relies on, so it can be checked
+                  against the paper.
+                </p>
+              </div>
+              <ol>
+                {STEPS.map((s) => (
+                  <li key={s.title} className={s.key ? "key" : undefined}>
+                    <h4>{s.title}</h4>
+                    <p>{s.body}</p>
+                  </li>
+                ))}
+              </ol>
+              <p className="method-note">
+                <span>†</span>The step most tools skip, and the reason questions
+                about authorship land.
               </p>
-            </div>
-            <ol className="steps">
-              {STEPS.map((step, i) => (
-                <li className={`step${step.key ? " key" : ""}`} key={step.title}>
-                  <div className="step-n" aria-hidden="true">
-                    {i + 1}
-                  </div>
-                  <h3>{step.title}</h3>
-                  <p>{step.body}</p>
-                </li>
-              ))}
-            </ol>
+              <p className="method-pageno">1</p>
+            </article>
           </div>
         </section>
       </main>
 
       <footer className="footer">
         <div className="wrap">
-          <span>Scholar</span>
-          <span>Answers are only as good as the papers behind them.</span>
+          <div className="footer-bar">
+            <span className="brand">
+              <BrandMark />
+              Scholar
+            </span>
+            <div className="footer-right">
+              <span>Answers are only as good as the papers behind them.</span>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => setFeedbackOpen(true)}
+              >
+                Give feedback
+              </button>
+            </div>
+          </div>
         </div>
       </footer>
+
+      <FeedbackDialog open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
     </div>
   );
 }

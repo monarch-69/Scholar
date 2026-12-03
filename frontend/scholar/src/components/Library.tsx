@@ -25,7 +25,7 @@ export default function Library({ papers, onDismiss, onAskAll, onAskPaper }: Pro
   const ready = papers.filter((p) => p.status === "done").length;
 
   return (
-    <div className="shelf">
+    <div className="paper shelf">
       <div className="shelf-head">
         <h3>
           Papers
