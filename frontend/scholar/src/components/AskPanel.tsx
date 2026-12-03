@@ -366,27 +366,29 @@ export default function AskPanel({ papers, initialFocusId, onBack }: Props) {
         )}
       </header>
 
+      {/* ── panel headers, detached from the panels ── */}
+      <div className="col-heads">
+        <div className="col-head refs">
+          <span><span className="addr">0x01</span>references</span>
+          <span>
+            {(() => {
+              const total = turns.reduce((n, t) => n + t.sources.length, 0);
+              return `${total} passage${total === 1 ? "" : "s"}`;
+            })()}
+          </span>
+        </div>
+        <div className="col-head conv">
+          <span><span className="addr">0x02</span>conversation</span>
+          <span>{selectedIds.length} of {donePapers.length} papers</span>
+        </div>
+      </div>
+
       {/* ── two panels sharing one scroll ── */}
       <section className="workspace">
         <div className="paper panel-bg refs" aria-hidden="true" />
-        <div className="paper panel-bg conv" aria-hidden="true" />
 
         <div className="scroller" ref={scrollerRef}>
           <div className="rows">
-            <div className="col-head refs">
-              <span><span className="addr">0x01</span>references</span>
-              <span>
-                {(() => {
-                  const total = turns.reduce((n, t) => n + t.sources.length, 0);
-                  return `${total} passage${total === 1 ? "" : "s"}`;
-                })()}
-              </span>
-            </div>
-            <div className="col-head conv">
-              <span><span className="addr">0x02</span>conversation</span>
-              <span>{selectedIds.length} of {donePapers.length} papers</span>
-            </div>
-
             {turns.length === 0 ? (
               <div className="turn">
                 <div className="cell cell-refs">
