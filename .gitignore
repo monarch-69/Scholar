@@ -16,3 +16,5 @@ dist
 
 */rag-store
 */*/chroma
+
+*.patch

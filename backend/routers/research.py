@@ -29,8 +29,33 @@ _SSE_HEADERS = {
     "X-Accel-Buffering": "no",
 }
 
-# Hard ceiling on how long one agent run can take (seconds).
-_AGENT_TIMEOUT = 120.0
+# Hard ceiling on how long one agent run can take (seconds). Keep this BELOW
+# the frontend's 90 s abort in AskPanel.tsx, so the user sees the real server
+# error instead of a generic "Request timed out".
+_AGENT_TIMEOUT = 75.0
+
+
+async def _with_deadline(source, deadline: float):
+    """Yield events from `source`, raising TimeoutError once `deadline` passes.
+
+    The old check only ran when an event arrived, so if the LLM call hung
+    (Gemini quota / retries / network) no event came and the check never ran.
+    """
+    it = source.__aiter__()
+    try:
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise asyncio.TimeoutError
+            try:
+                event = await asyncio.wait_for(it.__anext__(), timeout=remaining)
+            except StopAsyncIteration:
+                return
+            yield event
+    finally:
+        aclose = getattr(it, "aclose", None)
+        if aclose:
+            await aclose()
 
 
 # ── Upload & index ─────────────────────────────────────────────────────────
@@ -166,16 +191,14 @@ async def ask_papers(request: Request, body: AskRequest):
                 HumanMessage(content=body.question),
             ]
 
-            async for event in agent.astream_events(
-                {"messages": messages},
-                version="v2",
-                config={"recursion_limit": 12},
+            async for event in _with_deadline(
+                agent.astream_events(
+                    {"messages": messages},
+                    version="v2",
+                    config={"recursion_limit": 12},
+                ),
+                deadline,
             ):
-                # Hard timeout — kills the loop if the agent runs too long
-                if time.monotonic() > deadline:
-                    yield f"event: error\ndata: {json.dumps('Agent timed out — please try again.')}\n\n"
-                    break
-
                 kind = event["event"]
 
                 # ── Tool started → show a step in the UI ────────────────────
@@ -219,9 +242,12 @@ async def ask_papers(request: Request, body: AskRequest):
             if full_answer:
                 cache.store(question_emb, paper_ids_set, full_answer, sources_to_send)
 
-        except Exception:
+        except asyncio.TimeoutError:
+            logger.error("Agent timed out after %.0fs for %r", _AGENT_TIMEOUT, body.question)
+            yield f"event: error\ndata: {json.dumps('The model did not respond in time. Check your Gemini API key and quota, then try again.')}\n\n"
+        except Exception as exc:
             logger.exception("Agent failed for %r", body.question)
-            yield f"event: error\ndata: {json.dumps('Agent request failed — please try again.')}\n\n"
+            yield f"event: error\ndata: {json.dumps(f'Agent request failed: {type(exc).__name__}: {str(exc)[:200]}')}\n\n"
 
         # Always send done so the client clears its busy state
         yield f"event: done\ndata: {json.dumps({'sources': sources_to_send})}\n\n"

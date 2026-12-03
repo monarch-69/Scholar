@@ -28,7 +28,13 @@ async def lifespan(app: FastAPI):
         config.chroma_collection_name,
         config.chroma_persistant_dir
     )
-    app.state.llm = ChatGoogleGenerativeAI(model="gemini-3.6-flash")
+    # Default is max_retries=6 and no timeout, so a 429/503 from Gemini retries
+    # silently for minutes. Fail fast instead so the real error reaches the UI.
+    app.state.llm = ChatGoogleGenerativeAI(
+        model="gemini-3.6-flash",
+        max_retries=2,
+        timeout=45,
+    )
     app.state.semantic_cache = SemanticCache(embedding_model=embedding_model, threshold=0.92)
     pg_pool: AsyncConnectionPool = AsyncConnectionPool(
         config.postgres_conn_string,
