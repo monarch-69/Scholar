@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent } from "react";
-import { streamAskQuestion } from "../api";
-import type { Paper, Source, Step, Turn } from "../types";
+import { getModels, streamAskQuestion } from "../api";
+import type { ModelInfo, Paper, Source, Step, Turn } from "../types";
 
 interface Props {
   papers: Paper[];
@@ -27,6 +27,7 @@ export default function AskPanel({ papers, initialFocusId }: Props) {
   const [question, setQuestion] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [busy, setBusy] = useState(false);
+  const [models, setModels] = useState<ModelInfo | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -43,6 +44,12 @@ export default function AskPanel({ papers, initialFocusId }: Props) {
       return next;
     });
   }
+
+  useEffect(() => {
+    const c = new AbortController();
+    getModels(c.signal).then(setModels).catch(() => {});
+    return () => c.abort();
+  }, []);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -69,7 +76,7 @@ export default function AskPanel({ papers, initialFocusId }: Props) {
     const id = crypto.randomUUID();
     setTurns((prev) => [
       ...prev,
-      { id, question: q, steps: [], answer: null, sources: [], error: null },
+      { id, question: q, steps: [], answer: null, sources: [], model: null, error: null },
     ]);
     setQuestion("");
     const ta = textareaRef.current;
@@ -77,8 +84,8 @@ export default function AskPanel({ papers, initialFocusId }: Props) {
     setBusy(true);
 
     // Client-side safety net: abort if the server sends nothing for 90 s.
-    // The server has its own 60 s per-chunk LLM timeout, so this only fires
-    // if the server itself hangs (e.g. process frozen or network drop).
+    // The server caps each model attempt at 35 s (primary, then fallback), so
+    // this only fires if the server itself hangs or the network drops.
     const abort = new AbortController();
     const tid = window.setTimeout(() => abort.abort(), 90_000);
 
@@ -95,9 +102,9 @@ export default function AskPanel({ papers, initialFocusId }: Props) {
           );
         },
         // onDone: sources arrive after the last token
-        (sources) => {
+        (sources, model) => {
           setTurns((prev) =>
-            prev.map((t) => (t.id === id ? { ...t, sources } : t))
+            prev.map((t) => (t.id === id ? { ...t, sources, model } : t))
           );
         },
         // onError: stream-level error sent by server before done
@@ -301,6 +308,11 @@ export default function AskPanel({ papers, initialFocusId }: Props) {
                       ) : (
                         <div className="chat-ai-bubble">
                           <p className={`chat-ai-text${busy && turn.id === turns[turns.length - 1]?.id ? " streaming" : ""}`}>{turn.answer}</p>
+                          {!busy && (
+                            <p className="chat-model-tag">
+                              {turn.model ? `Answered by ${turn.model}` : "Answered from cache"}
+                            </p>
+                          )}
                           {turn.sources.length > 0 && (
                             <div className="chat-sources">
                               <p className="chat-sources-label">
@@ -376,7 +388,15 @@ export default function AskPanel({ papers, initialFocusId }: Props) {
               )}
             </button>
           </form>
-          <p className="chat-hint">Enter to send · Shift ↵ for new line</p>
+          <p className="chat-hint">
+            Enter to send · Shift ↵ for new line
+            {models && (
+              <>
+                {" · "}Answers by {models.primary}
+                {models.fallback && ` (backup: ${models.fallback})`}
+              </>
+            )}
+          </p>
         </div>
       </div>
     </section>

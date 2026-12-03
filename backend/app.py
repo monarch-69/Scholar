@@ -28,13 +28,20 @@ async def lifespan(app: FastAPI):
         config.chroma_collection_name,
         config.chroma_persistant_dir
     )
-    # Default is max_retries=6 and no timeout, so a 429/503 from Gemini retries
-    # silently for minutes. Fail fast instead so the real error reaches the UI.
-    app.state.llm = ChatGoogleGenerativeAI(
-        model="gemini-3.6-flash",
-        max_retries=2,
-        timeout=45,
-    )
+    # Primary model answers first; if Google reports it as overloaded or
+    # rate-limited, the fallback model answers instead. Override via .env.
+    # Default max_retries=6 with no timeout would retry silently for minutes,
+    # so keep both low and let the fallback take over quickly.
+    primary_name = os.getenv("GEMINI_PRIMARY_MODEL", "gemini-2.5-flash")
+    fallback_name = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.6-flash")
+    model_names = [primary_name]
+    if fallback_name and fallback_name != primary_name:
+        model_names.append(fallback_name)
+    app.state.llms = [
+        (name, ChatGoogleGenerativeAI(model=name, max_retries=1, timeout=25))
+        for name in model_names
+    ]
+    app.state.llm = app.state.llms[0][1]
     app.state.semantic_cache = SemanticCache(embedding_model=embedding_model, threshold=0.92)
     pg_pool: AsyncConnectionPool = AsyncConnectionPool(
         config.postgres_conn_string,

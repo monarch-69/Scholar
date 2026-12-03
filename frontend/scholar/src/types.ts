@@ -51,6 +51,12 @@ export interface AskResponse {
   sources: Source[];
 }
 
+/** Body from GET /research/models. */
+export interface ModelInfo {
+  primary: string;
+  fallback: string | null;
+}
+
 /** One reasoning step emitted during multi-hop retrieval. */
 export interface Step {
   type: "planning" | "searching";
@@ -64,6 +70,7 @@ export interface Turn {
   steps: Step[];   // multi-hop reasoning steps, shown before the answer
   answer: string | null; // null while the request is in flight
   sources: Source[];
+  model: string | null; // model that answered; null for cached answers
   error: string | null;
 }
 

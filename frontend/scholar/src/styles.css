@@ -793,3 +793,5 @@ footer {
   *, *::before, *::after { transition: none !important; animation: none !important; }
   .pulse { opacity: 1; }
 }
+
+.chat-model-tag { font-size: 11.5px; color: var(--ink-faint); margin: 8px 0 0; }

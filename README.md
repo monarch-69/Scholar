@@ -26,7 +26,7 @@ A web app for uploading research papers (PDFs) and asking questions about their 
 | LLM / tool orchestration | LangChain · LangChain Google GenAI |
 | Vector store | ChromaDB (persisted to disk) |
 | Embeddings | Ollama - `mxbai-embed-large` |
-| LLM | Google Gemini `gemini-3.6-flash` |
+| LLM | Google Gemini: `gemini-2.5-flash` answers, `gemini-3.6-flash` is the automatic fallback (override with `GEMINI_PRIMARY_MODEL` / `GEMINI_FALLBACK_MODEL`) |
 | Metadata DB | PostgreSQL |
 | Frontend | React · TypeScript · Vite |
 

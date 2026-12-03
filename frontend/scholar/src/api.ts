@@ -4,6 +4,7 @@ import type {
   IndexFormValues,
   IndexStatusResponse,
   Paper,
+  ModelInfo,
   Source,
   Step,
 } from "./types";
@@ -22,6 +23,9 @@ export const ROUTES = {
   /** GET. Polled with the paper_id returned by the 202 above. */
   status: (paperId: string) =>
     `${API_BASE}/research/${encodeURIComponent(paperId)}/status`,
+
+  /** GET. { primary, fallback } model names used to answer questions. */
+  models: `${API_BASE}/research/models`,
 
   /** POST, JSON { question, paper_ids }. */
   ask: `${API_BASE}/research/ask`,
@@ -216,7 +220,7 @@ export async function askQuestion(
  * The server sends:
  *   event: step    — { type: "planning"|"searching", text: string }
  *   event: token   — each text chunk as it is generated
- *   event: done    — final payload { sources: Source[] }
+ *   event: done    — final payload { sources: Source[], model: string | null }
  *   event: error   — error message string
  *
  * Callbacks fire as events arrive.  The returned promise resolves once the
@@ -226,7 +230,7 @@ export async function streamAskQuestion(
   question: string,
   paperIds: string[],
   onToken: (text: string) => void,
-  onDone: (sources: Source[]) => void,
+  onDone: (sources: Source[], model: string | null) => void,
   onError: (message: string) => void,
   onStep: (step: Step) => void,
   signal?: AbortSignal,
@@ -269,13 +273,22 @@ export async function streamAskQuestion(
         if (eventType === "step") onStep(payload as Step);
         else if (eventType === "token") onToken(payload as string);
         else if (eventType === "done")
-          onDone((payload as { sources: Source[] }).sources ?? []);
+          onDone(
+            (payload as { sources?: Source[] }).sources ?? [],
+            (payload as { model?: string | null }).model ?? null,
+          );
         else if (eventType === "error") onError(payload as string);
       }
     }
   } finally {
     reader.releaseLock();
   }
+}
+
+export async function getModels(signal?: AbortSignal): Promise<ModelInfo> {
+  const res = await fetch(ROUTES.models, { signal });
+  if (!res.ok) throw await readError(res);
+  return (await res.json()) as ModelInfo;
 }
 
 export function humanSize(bytes: number): string {

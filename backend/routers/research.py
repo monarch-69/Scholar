@@ -32,7 +32,37 @@ _SSE_HEADERS = {
 # Hard ceiling on how long one agent run can take (seconds). Keep this BELOW
 # the frontend's 90 s abort in AskPanel.tsx, so the user sees the real server
 # error instead of a generic "Request timed out".
-_AGENT_TIMEOUT = 75.0
+_AGENT_TIMEOUT = 35.0  # per model attempt; primary + fallback stay under 90 s
+
+_BUSY_MSG = "The AI model is busy right now. Please try again in a minute."
+_QUOTA_MSG = "The AI service has hit its usage limit. Please try again in a few minutes."
+_AUTH_MSG = "The AI service rejected the API key. Check GOOGLE_API_KEY on the server."
+_GENERIC_MSG = "Something went wrong while answering. Please try again."
+
+
+def _is_overloaded(exc: BaseException) -> bool:
+    """True for errors where trying another model can help (503 / 429 / timeout)."""
+    if isinstance(exc, (asyncio.TimeoutError, TimeoutError)):
+        return True
+    text = f"{type(exc).__name__} {exc}".lower()
+    return any(k in text for k in (
+        "503", "unavailable", "high demand", "overloaded",
+        "429", "resource_exhausted", "quota", "rate limit", "timed out", "timeout",
+    ))
+
+
+def _friendly_error(exc: BaseException) -> str:
+    """Map raw Google/LangChain errors to a message that is safe to show."""
+    if isinstance(exc, (asyncio.TimeoutError, TimeoutError)):
+        return _BUSY_MSG
+    text = f"{type(exc).__name__} {exc}".lower()
+    if any(k in text for k in ("503", "unavailable", "high demand", "overloaded", "timed out", "timeout")):
+        return _BUSY_MSG
+    if any(k in text for k in ("429", "resource_exhausted", "quota", "rate limit")):
+        return _QUOTA_MSG
+    if any(k in text for k in ("api key", "api_key", "401", "403", "permission_denied", "unauthenticated")):
+        return _AUTH_MSG
+    return _GENERIC_MSG
 
 
 async def _with_deadline(source, deadline: float):
@@ -56,6 +86,17 @@ async def _with_deadline(source, deadline: float):
         aclose = getattr(it, "aclose", None)
         if aclose:
             await aclose()
+
+
+# ── Which models answer questions ───────────────────────────────────────────
+
+@router.get("/models")
+async def list_models(request: Request):
+    names = [name for name, _ in request.app.state.llms]
+    return {
+        "primary": names[0],
+        "fallback": names[1] if len(names) > 1 else None,
+    }
 
 
 # ── Upload & index ─────────────────────────────────────────────────────────
@@ -157,7 +198,7 @@ async def ask_papers(request: Request, body: AskRequest):
     if not body.question.strip():
         raise HTTPException(status_code=422, detail="question must not be empty.")
 
-    llm            = request.app.state.llm
+    llms           = request.app.state.llms
     vector_store   = request.app.state.vector_store
     cache: SemanticCache = request.app.state.semantic_cache
     paper_ids_set  = frozenset(body.paper_ids)
@@ -176,57 +217,83 @@ async def ask_papers(request: Request, body: AskRequest):
 
     # ── Build per-request tools + agent ─────────────────────────────────────
     tools, retrieved_docs = make_agent_tools(vector_store, body.paper_ids)
-    agent = create_react_agent(llm, tools)
 
     async def _live_stream():
         sources_to_send: list = []
         full_answer = ""
-        deadline = time.monotonic() + _AGENT_TIMEOUT
+        used_model: str | None = None
+        last_exc: BaseException | None = None
 
-        try:
-            yield f"event: step\ndata: {json.dumps({'type': 'planning', 'text': 'Analyzing question…'})}\n\n"
+        yield f"event: step\ndata: {json.dumps({'type': 'planning', 'text': 'Analyzing question…'})}\n\n"
 
-            messages = [
-                SystemMessage(content=_ASK_SYSTEM),
-                HumanMessage(content=body.question),
-            ]
+        messages = [
+            SystemMessage(content=_ASK_SYSTEM),
+            HumanMessage(content=body.question),
+        ]
 
-            async for event in _with_deadline(
-                agent.astream_events(
-                    {"messages": messages},
-                    version="v2",
-                    config={"recursion_limit": 12},
-                ),
-                deadline,
-            ):
-                kind = event["event"]
+        for idx, (model_name, llm) in enumerate(llms):
+            agent = create_react_agent(llm, tools)
+            deadline = time.monotonic() + _AGENT_TIMEOUT
+            full_answer = ""
+            retrieved_docs.clear()
+            last_exc = None
 
-                # ── Tool started → show a step in the UI ────────────────────
-                if kind == "on_tool_start":
-                    tool_name  = event.get("name", "")
-                    inp        = event["data"].get("input", {})
-                    query_text = (
-                        inp.get("query") or inp.get("aspect") or
-                        inp.get("field") or inp.get("topic") or ""
-                    )
-                    label = _TOOL_LABELS.get(tool_name, tool_name.replace("_", " ").title())
-                    step_text = f"{label}: {query_text}" if query_text else label
-                    yield f"event: step\ndata: {json.dumps({'type': 'searching', 'text': step_text})}\n\n"
+            try:
+                async for event in _with_deadline(
+                    agent.astream_events(
+                        {"messages": messages},
+                        version="v2",
+                        config={"recursion_limit": 12},
+                    ),
+                    deadline,
+                ):
+                    kind = event["event"]
 
-                # ── LLM token from the agent node → stream to client ─────────
-                elif kind == "on_chat_model_stream":
-                    if event["metadata"].get("langgraph_node") != "agent":
-                        continue
-                    chunk = event["data"]["chunk"]
-                    # Skip chunks that are part of a tool call (JSON arguments)
-                    if getattr(chunk, "tool_call_chunks", None):
-                        continue
-                    token = _extract_token(chunk)
-                    if token:
-                        full_answer += token
-                        yield f"event: token\ndata: {json.dumps(token)}\n\n"
+                    # ── Tool started → show a step in the UI ────────────────
+                    if kind == "on_tool_start":
+                        tool_name  = event.get("name", "")
+                        inp        = event["data"].get("input", {})
+                        query_text = (
+                            inp.get("query") or inp.get("aspect") or
+                            inp.get("field") or inp.get("topic") or ""
+                        )
+                        label = _TOOL_LABELS.get(tool_name, tool_name.replace("_", " ").title())
+                        step_text = f"{label}: {query_text}" if query_text else label
+                        yield f"event: step\ndata: {json.dumps({'type': 'searching', 'text': step_text})}\n\n"
 
-            # ── Build sources: one entry per unique paper retrieved ───────────
+                    # ── LLM token from the agent node → stream to client ─────
+                    elif kind == "on_chat_model_stream":
+                        if event["metadata"].get("langgraph_node") != "agent":
+                            continue
+                        chunk = event["data"]["chunk"]
+                        # Skip chunks that are part of a tool call (JSON arguments)
+                        if getattr(chunk, "tool_call_chunks", None):
+                            continue
+                        token = _extract_token(chunk)
+                        if token:
+                            full_answer += token
+                            yield f"event: token\ndata: {json.dumps(token)}\n\n"
+
+                used_model = model_name
+                break  # success
+
+            except Exception as exc:  # includes asyncio.TimeoutError
+                last_exc = exc
+                logger.warning("Model %s failed for %r: %s: %s",
+                               model_name, body.question, type(exc).__name__, str(exc)[:300])
+                has_next = idx + 1 < len(llms)
+                # Switch models only if nothing was streamed yet, otherwise the
+                # user would see half of one answer glued to another.
+                if has_next and not full_answer and _is_overloaded(exc):
+                    nxt = llms[idx + 1][0]
+                    yield f"event: step\ndata: {json.dumps({'type': 'planning', 'text': f'{model_name} is busy, switching to {nxt}…'})}\n\n"
+                    continue
+                break
+
+        if last_exc is not None:
+            yield f"event: error\ndata: {json.dumps(_friendly_error(last_exc))}\n\n"
+        else:
+            # ── Build sources: one entry per unique paper retrieved ─────────
             seen_papers: dict = {}
             for doc in retrieved_docs:
                 pid = doc.metadata.get("id", "")
@@ -238,18 +305,10 @@ async def ask_papers(request: Request, body: AskRequest):
                         "section": None,
                     }
             sources_to_send = list(seen_papers.values())
-
             if full_answer:
                 cache.store(question_emb, paper_ids_set, full_answer, sources_to_send)
 
-        except asyncio.TimeoutError:
-            logger.error("Agent timed out after %.0fs for %r", _AGENT_TIMEOUT, body.question)
-            yield f"event: error\ndata: {json.dumps('The model did not respond in time. Check your Gemini API key and quota, then try again.')}\n\n"
-        except Exception as exc:
-            logger.exception("Agent failed for %r", body.question)
-            yield f"event: error\ndata: {json.dumps(f'Agent request failed: {type(exc).__name__}: {str(exc)[:200]}')}\n\n"
-
         # Always send done so the client clears its busy state
-        yield f"event: done\ndata: {json.dumps({'sources': sources_to_send})}\n\n"
+        yield f"event: done\ndata: {json.dumps({'sources': sources_to_send, 'model': used_model})}\n\n"
 
     return StreamingResponse(_live_stream(), media_type="text/event-stream", headers=_SSE_HEADERS)
