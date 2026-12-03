@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import AskPanel from "./components/AskPanel";
-import ExplorePapers from "./components/ExplorePapers";
+import BrandMark from "./components/BrandMark";
+import HeroDemo from "./components/HeroDemo";
 import IndexForm from "./components/IndexForm";
 import Library from "./components/Library";
 import { getAllPapers } from "./api";
@@ -13,27 +14,40 @@ type View = "home" | "ask";
 
 const STEPS = [
   {
-    title: "Receive",
-    body: "The file is accepted straight away and queued, so you can keep working.",
+    title: "Upload",
+    body: "The PDF is accepted right away and indexed in the background, so you can keep adding papers.",
   },
   {
-    title: "Extract and split",
-    body: "The text layer is read in order and cut into overlapping passages.",
+    title: "Split into passages",
+    body: "The text is read in order and cut into overlapping passages, so no sentence loses its context.",
   },
   {
-    title: "Preserve the title page",
-    body: "Titles, authors and affiliations stay together as one labelled passage.",
+    title: "Keep the title page whole",
+    body: "Title, authors and affiliations stay together. Ask who wrote a paper and you get the authors, not the abstract.",
+    key: true,
   },
   {
-    title: "Index",
-    body: "Each passage is embedded and stored, tagged with the paper it came from.",
+    title: "Answer with sources",
+    body: "When you ask, Scholar searches the passages, answers from what it finds, and shows you where each answer came from.",
   },
 ];
+
+function useScrolled(threshold = 8): boolean {
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > threshold);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [threshold]);
+  return scrolled;
+}
 
 export default function App() {
   const [papers, setPapers] = useState<Paper[]>([]);
   const [view, setView] = useState<View>("home");
   const [askFocusId, setAskFocusId] = useState<string | undefined>();
+  const scrolled = useScrolled();
 
   const updatePaper = useCallback((paperId: string, patch: PaperPatch) => {
     setPapers((prev) => {
@@ -55,15 +69,14 @@ export default function App() {
     });
   }, []);
 
-  // Fetch all existing papers from the server once on mount so the Explore
-  // section is pre-populated even before the user uploads anything this session.
+  // Load papers already on the server so the library is filled on first visit.
   useEffect(() => {
     const controller = new AbortController();
     getAllPapers(controller.signal)
       .then((serverPapers) => {
         if (serverPapers.length > 0) setPapers(serverPapers);
       })
-      .catch(() => {}); // server may be unavailable; silently ignore
+      .catch(() => {}); // server may be unavailable; the empty state covers it
     return () => controller.abort();
   }, []);
 
@@ -88,169 +101,133 @@ export default function App() {
     setAskFocusId(undefined);
   }
 
-  const donePapers = papers.filter((p) => p.status === "done");
+  const ready = papers.filter((p) => p.status === "done").length;
 
   /* ── Ask page ── */
   if (view === "ask") {
     return (
-      <div className="ask-page">
-        <header className="ask-page-header">
-          <div className="aph-left">
-            <button className="aph-back" onClick={goHome} type="button">
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 16 16"
-                fill="none"
-                aria-hidden="true"
-              >
-                <path
-                  d="M13 8H3M7 12l-4-4 4-4"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-              Papers
-            </button>
-            <span className="aph-sep" aria-hidden="true" />
-            <span className="aph-title">Ask your library</span>
-          </div>
-          {donePapers.length > 0 && (
-            <span className="aph-count">
-              {donePapers.length} paper{donePapers.length === 1 ? "" : "s"}{" "}
-              indexed
-            </span>
-          )}
-        </header>
-
-        <div className="ask-page-body">
-          <AskPanel papers={papers} initialFocusId={askFocusId} />
-        </div>
-      </div>
+      <AskPanel papers={papers} initialFocusId={askFocusId} onBack={goHome} />
     );
   }
 
   /* ── Home page ── */
   return (
     <div className="home-page">
-      <nav>
-        <a className="brand" href="#add">
-          <span className="mark" />
-          Scholar
-        </a>
-        <div className="nav-links">
-          <a href="#add">Add a paper</a>
-          {donePapers.length > 0 && <a href="#papers">Papers</a>}
-          {donePapers.length > 0 && (
+      <header className={`nav${scrolled ? " scrolled" : ""}`}>
+        <div className="wrap nav-inner">
+          <a className="brand" href="#top">
+            <BrandMark />
+            Scholar
+          </a>
+          <nav className="nav-links" aria-label="Main">
+            <a href="#library">Library</a>
+            <a href="#how">How it works</a>
             <button
-              className="nav-ask-btn"
+              className="btn btn-primary btn-sm"
               type="button"
               onClick={() => openAsk()}
+              disabled={ready === 0}
+              title={ready === 0 ? "Add a paper first" : undefined}
             >
-              Ask
+              Ask your papers
             </button>
-          )}
-          <a href="#how">How it works</a>
+          </nav>
         </div>
-      </nav>
+      </header>
 
-      <div className="wrap">
-        <section className="hero" id="add">
+      <main id="top">
+        <section className="wrap hero">
           <div>
             <h1>
-              Your papers, finally <em>answerable</em>.
+              Ask your papers.
+              <span>Check every answer.</span>
             </h1>
-            <p className="lede">
-              Add a PDF and Scholar reads it end to end — splitting it into
-              passages, indexing every one, and keeping the title page intact so
-              questions about authorship actually land.
+            <p className="hero-lede">
+              Upload research papers as PDFs and ask about them in plain
+              language. Scholar answers only from your papers and shows the
+              passage each answer came from.
             </p>
-            <div className="facts">
-              <div className="fact">
-                <b>PDF</b>
-                <span>Text-layer PDFs up to 10 MB</span>
-              </div>
-              <div className="fact">
-                <b>Grounded</b>
-                <span>Answers drawn only from the papers you add</span>
-              </div>
-              <div className="fact">
-                <b>Cited</b>
-                <span>Every answer points back to its source passage</span>
-              </div>
-            </div>
-
-            <Library papers={papers} onDismiss={onDismiss} />
-
-            {donePapers.length > 0 && (
-              <div className="hero-ask-row">
-                <button
-                  className="hero-ask-cta"
-                  type="button"
-                  onClick={() => openAsk()}
-                >
-                  Start asking questions
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    aria-hidden="true"
+            <div className="hero-actions">
+              {ready > 0 ? (
+                <>
+                  <button
+                    className="btn btn-primary"
+                    type="button"
+                    onClick={() => openAsk()}
                   >
-                    <path
-                      d="M3 8h10M9 4l4 4-4 4"
-                      stroke="currentColor"
-                      strokeWidth="1.6"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </button>
-                <span className="hero-ask-note">
-                  {donePapers.length} paper{donePapers.length === 1 ? "" : "s"}{" "}
-                  ready
-                </span>
-              </div>
-            )}
+                    Ask your papers
+                  </button>
+                  <a className="btn btn-quiet" href="#add">
+                    Add a paper
+                  </a>
+                </>
+              ) : (
+                <a className="btn btn-primary" href="#add">
+                  Add your first paper
+                </a>
+              )}
+            </div>
+            <p className="hero-note">
+              {ready > 0
+                ? `${ready} paper${ready === 1 ? " is" : "s are"} ready to ask.`
+                : "Text-based PDFs up to 10 MB."}
+            </p>
           </div>
 
-          <IndexForm onAccepted={onAccepted} />
+          <HeroDemo />
         </section>
-      </div>
 
-      {donePapers.length > 0 && (
-        <ExplorePapers
-          papers={donePapers}
-          onAskAll={() => openAsk()}
-          onAskPaper={(id) => openAsk(id)}
-        />
-      )}
-
-      <section className="pipeline" id="how">
-        <div className="wrap">
-          <h2>What happens after you upload</h2>
-          <p>
-            Indexing runs in the background, so a long paper never locks the
-            page. The third step is the one that matters most — it's why asking
-            who wrote a paper returns the authors instead of the abstract.
-          </p>
-          <div className="steps">
-            {STEPS.map((step, i) => (
-              <div className="step" key={step.title}>
-                <div className="n">{i + 1}</div>
-                <h3>{step.title}</h3>
-                <p>{step.body}</p>
-              </div>
-            ))}
+        <section className="section" id="library">
+          <div className="wrap">
+            <div className="section-head">
+              <h2>Your library</h2>
+              <p>
+                Add papers on the left. Each one is indexed in the background,
+                and you can ask about it as soon as it’s ready, on its own or
+                together with the rest.
+              </p>
+            </div>
+            <div className="library-grid">
+              <IndexForm onAccepted={onAccepted} />
+              <Library
+                papers={papers}
+                onDismiss={onDismiss}
+                onAskAll={() => openAsk()}
+                onAskPaper={(id) => openAsk(id)}
+              />
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <footer>
-        <span>Scholar</span>
-        <span>Answers are only as good as the papers behind them.</span>
+        <section className="section" id="how">
+          <div className="wrap">
+            <div className="section-head">
+              <h2>How it works</h2>
+              <p>
+                Four steps from PDF to answer. The third is the one most tools
+                skip, and the reason questions about authorship land.
+              </p>
+            </div>
+            <ol className="steps">
+              {STEPS.map((step, i) => (
+                <li className={`step${step.key ? " key" : ""}`} key={step.title}>
+                  <div className="step-n" aria-hidden="true">
+                    {i + 1}
+                  </div>
+                  <h3>{step.title}</h3>
+                  <p>{step.body}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+      </main>
+
+      <footer className="footer">
+        <div className="wrap">
+          <span>Scholar</span>
+          <span>Answers are only as good as the papers behind them.</span>
+        </div>
       </footer>
     </div>
   );

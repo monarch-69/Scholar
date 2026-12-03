@@ -120,7 +120,7 @@ export default function IndexForm({ onAccepted }: Props) {
       });
 
       setNotice(
-        `“${title}” is indexing in the background. Add another paper while it works.`,
+        `“${title}” is indexing. It will be ready to ask in your library shortly.`,
       );
       setValues(EMPTY);
       setTouchedTitle(false);
@@ -140,9 +140,11 @@ export default function IndexForm({ onAccepted }: Props) {
   const sent = percent >= 100;
 
   return (
-    <div className="card">
-      <h2>Add a paper</h2>
-      <p className="sub">A PDF with a text layer works best. Scanned pages won't index.</p>
+    <div className="card" id="add">
+      <h3>Add a paper</h3>
+      <p className="sub">
+        Use a PDF with selectable text. Scanned pages can't be read yet.
+      </p>
 
       <form onSubmit={onSubmit} noValidate>
         {!file ? (
@@ -167,7 +169,7 @@ export default function IndexForm({ onAccepted }: Props) {
               {dragging ? "Release to add it" : "Drop a PDF here"}
             </div>
             <div className="drop-sub">
-              or <span className="link">browse your files</span> · up to 10 MB
+              or <span className="link">browse your files</span>, up to 10 MB
             </div>
           </div>
         ) : (
@@ -182,8 +184,8 @@ export default function IndexForm({ onAccepted }: Props) {
                 </span>
                 <span className="picked-meta">
                   {humanSize(file.size)}
-                  {uploading && !sent && ` · ${percent}% sent`}
-                  {uploading && sent && " · waiting for the server"}
+                  {uploading && !sent && `, ${percent}% sent`}
+                  {uploading && sent && ", waiting for the server"}
                 </span>
               </span>
 
@@ -268,11 +270,11 @@ export default function IndexForm({ onAccepted }: Props) {
             value={values.paper_summary}
             disabled={uploading}
             onChange={(e) => update("paper_summary", e.target.value)}
-            placeholder="A sentence or two to help you recognise this paper later."
+            placeholder="A line to help you recognise it later"
           />
         </div>
 
-        <button type="submit" className="submit" disabled={uploading}>
+        <button type="submit" className="btn btn-primary submit" disabled={uploading}>
           {!uploading
             ? "Upload and index"
             : sent
