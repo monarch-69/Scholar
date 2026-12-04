@@ -27,6 +27,16 @@ export default function App() {
   const [view, setView] = useState<View>("home");
   const [askFocusId, setAskFocusId] = useState<string | undefined>();
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [navSplit, setNavSplit] = useState(false);
+
+  // The nav arrives as one bar and comes apart into three modules.
+  useEffect(() => {
+    if (view !== "home") return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setNavSplit(false);
+    const id = window.setTimeout(() => setNavSplit(true), reduced ? 0 : 700);
+    return () => window.clearTimeout(id);
+  }, [view]);
 
   const updatePaper = useCallback((paperId: string, patch: PaperPatch) => {
     setPapers((prev) => {
@@ -88,16 +98,21 @@ export default function App() {
 
   return (
     <div className="home-page">
-      <header className="nav">
+      <header className={`nav${navSplit ? " split" : ""}`}>
         <div className="wrap">
           <div className="nav-inner">
-            <a className="brand" href="#top">
-              <BrandMark />
-              Scholar
-            </a>
-            <nav className="nav-links" aria-label="Main">
+            <div className="nav-bg" aria-hidden="true" />
+            <div className="nav-mod nav-mod-brand">
+              <a className="brand" href="#top">
+                <BrandMark />
+                Scholar
+              </a>
+            </div>
+            <nav className="nav-mod nav-mod-links nav-links" aria-label="Main">
               <a href="#library">~/library</a>
               <a href="#how">~/how-it-works</a>
+            </nav>
+            <div className="nav-mod nav-mod-cta">
               <button
                 className="btn btn-primary btn-sm"
                 type="button"
@@ -107,7 +122,7 @@ export default function App() {
               >
                 Ask your papers
               </button>
-            </nav>
+            </div>
           </div>
         </div>
       </header>

@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
+import Markdown from "./Markdown";
 
 const REPO = "https://github.com/monarch-69/scholar";
 const KINDS = ["Idea", "Bug", "Wrong answer", "Other"] as const;
 type Kind = (typeof KINDS)[number];
+const TITLE_MAX = 80;
 
 interface Props {
   open: boolean;
@@ -10,71 +12,146 @@ interface Props {
 }
 
 /**
- * Collects feedback and opens it as a pre-filled GitHub issue, so it lands
- * somewhere it will be read without needing a backend endpoint.
+ * A short issue draft laid out like GitHub's own: a required title, then a
+ * description with Write and Preview tabs. Sending opens it as a pre-filled
+ * GitHub issue, so feedback lands where it will be read without a backend.
  */
 export default function FeedbackDialog({ open, onClose }: Props) {
   const [kind, setKind] = useState<Kind>("Idea");
-  const [text, setText] = useState("");
-  const areaRef = useRef<HTMLTextAreaElement>(null);
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  const [tab, setTab] = useState<"write" | "preview">("write");
+  const titleRef = useRef<HTMLInputElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
 
   useEffect(() => {
     if (!open) return;
-    areaRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    titleRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeRef.current();
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
+  const canSend = title.trim().length > 0;
+
   function send() {
-    const body = text.trim();
-    if (!body) return;
-    const title = `[${kind}] ${body.split("\n")[0].slice(0, 70)}`;
+    if (!canSend) return;
+    const fullTitle = `[${kind}] ${title.trim()}`;
+    const fullBody = `${body.trim() || "_No description provided._"}\n\n---\nSent from the Scholar feedback form`;
     const url =
-      `${REPO}/issues/new?title=${encodeURIComponent(title)}` +
-      `&body=${encodeURIComponent(`${body}\n\n---\nSent from the Scholar feedback form`)}`;
-    window.open(url, "_blank", "noopener,noreferrer");
-    setText("");
+      `${REPO}/issues/new?title=${encodeURIComponent(fullTitle)}` +
+      `&body=${encodeURIComponent(fullBody)}`;
+    window.open(url, "_blank", "noopener");
+    setTitle("");
+    setBody("");
+    setTab("write");
     onClose();
   }
 
   return (
     <div className="dialog-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="paper dialog" role="dialog" aria-modal="true" aria-labelledby="fb-title">
-        <h2 id="fb-title">Give feedback</h2>
-        <p>Tell us what worked, what didn’t, or what you’d like next. It opens as a GitHub issue you can review before sending.</p>
-        <div className="dialog-kinds" role="radiogroup" aria-label="Type of feedback">
-          {KINDS.map((k) => (
-            <button
-              key={k}
-              type="button"
-              role="radio"
-              aria-checked={kind === k}
-              className={`chip${kind === k ? " on" : ""}`}
-              onClick={() => setKind(k)}
-            >
-              <span>{k}</span>
-            </button>
-          ))}
+      <form
+        className="paper dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="fb-heading"
+        onSubmit={(e) => {
+          e.preventDefault();
+          send();
+        }}
+      >
+        <div className="dialog-head">
+          <h2 id="fb-heading">Give feedback</h2>
+          <button type="button" className="dialog-x" onClick={onClose} aria-label="Close">
+            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+              <path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+            </svg>
+          </button>
         </div>
-        <textarea
-          ref={areaRef}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder="What happened, or what would help?"
-          aria-label="Your feedback"
-        />
+        <p className="dialog-lede">
+          This opens as a GitHub issue, so you can review it before it’s posted.
+        </p>
+
+        <div className="dialog-field">
+          <span className="dialog-label">Type</span>
+          <div className="dialog-kinds" role="radiogroup" aria-label="Type of feedback">
+            {KINDS.map((k) => (
+              <button
+                key={k}
+                type="button"
+                role="radio"
+                aria-checked={kind === k}
+                className={`chip${kind === k ? " on" : ""}`}
+                onClick={() => setKind(k)}
+              >
+                <span>{k}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="dialog-field">
+          <label className="dialog-label" htmlFor="fb-title-input">
+            Add a title <span className="req" aria-hidden="true">*</span>
+          </label>
+          <div className="dialog-title-row">
+            <span className="dialog-kind-tag" aria-hidden="true">{kind}</span>
+            <input
+              id="fb-title-input"
+              ref={titleRef}
+              className="dialog-input"
+              value={title}
+              maxLength={TITLE_MAX}
+              required
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="A short name for the issue"
+              autoComplete="off"
+            />
+          </div>
+        </div>
+
+        <div className="dialog-field">
+          <span className="dialog-label" id="fb-desc-label">Add a description</span>
+          <div className="dialog-editor">
+            <div className="dialog-tabs" role="tablist" aria-labelledby="fb-desc-label">
+              <button type="button" role="tab" aria-selected={tab === "write"} className={tab === "write" ? "on" : ""} onClick={() => setTab("write")}>
+                Write
+              </button>
+              <button type="button" role="tab" aria-selected={tab === "preview"} className={tab === "preview" ? "on" : ""} onClick={() => setTab("preview")}>
+                Preview
+              </button>
+            </div>
+            {tab === "write" ? (
+              <textarea
+                className="dialog-textarea"
+                value={body}
+                onChange={(e) => setBody(e.target.value)}
+                placeholder="What happened, what you expected, and the paper or question involved"
+                aria-labelledby="fb-desc-label"
+              />
+            ) : (
+              <div className="dialog-preview answer">
+                {body.trim() ? <Markdown text={body} /> : <p className="dialog-empty">Nothing to preview.</p>}
+              </div>
+            )}
+            <p className="dialog-md">Markdown is supported</p>
+          </div>
+        </div>
+
         <div className="dialog-actions">
           <button type="button" className="btn btn-quiet" onClick={onClose}>
             Cancel
           </button>
-          <button type="button" className="btn btn-primary" onClick={send} disabled={!text.trim()}>
+          <button type="submit" className="btn btn-primary" disabled={!canSend}>
             Open GitHub issue
           </button>
         </div>
-      </div>
+      </form>
     </div>
   );
 }
