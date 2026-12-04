@@ -139,6 +139,12 @@ button { cursor: pointer; }
   .nav-inner { --out: max(14px, calc((100cqw - min(1120px, 100cqw)) / 2 + 32px - var(--edge))); }
 }
 .nav.split .nav-mod-brand { transform: translateX(calc(var(--out) * -1)); }
+/* the Ask module is just the button: no box around it */
+.nav.split .nav-mod-cta {
+  background: transparent; border-color: transparent; box-shadow: none;
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+.nav-mod-cta .btn { box-shadow: var(--shadow-md); }
 .nav.split .nav-mod-cta { transform: translateX(var(--out)); }
 .brand {
   display: inline-flex; align-items: center; gap: 10px;
