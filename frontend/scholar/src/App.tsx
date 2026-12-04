@@ -3,6 +3,7 @@ import AskPanel from "./components/AskPanel";
 import BrandMark from "./components/BrandMark";
 import FeedbackDialog from "./components/FeedbackDialog";
 import HeroDemo from "./components/HeroDemo";
+import HowItWorks from "./components/HowItWorks";
 import IndexForm from "./components/IndexForm";
 import Library from "./components/Library";
 import { getAllPapers } from "./api";
@@ -12,26 +13,6 @@ import type { Paper } from "./types";
 import "./styles.css";
 
 type View = "home" | "ask";
-
-const STEPS = [
-  {
-    title: "Upload",
-    body: "The PDF is accepted at once and indexed in the background, so you can keep adding papers while earlier ones are processed.",
-  },
-  {
-    title: "Split into passages",
-    body: "The text is read in order and cut into overlapping passages, so no sentence loses the context around it.",
-  },
-  {
-    title: "Keep the title page whole",
-    body: "Title, authors and affiliations are stored together. Ask who wrote a paper and you get the authors, not the abstract.",
-    key: true,
-  },
-  {
-    title: "Answer with sources",
-    body: "Scholar searches the passages, answers only from what it finds, and shows each passage next to the answer it supports.",
-  },
-];
 
 function SectionTitle({ addr, children }: { addr: string; children: string }) {
   return (
@@ -191,58 +172,34 @@ export default function App() {
           <span className="watermark" aria-hidden="true">0x02</span>
           <div className="wrap">
             <SectionTitle addr="0x02">how it works</SectionTitle>
-            <article className="paper method">
-              <div className="paper-running">
-                <span>Scholar</span>
-                <span>Method</span>
-              </div>
-              <h3 className="method-title">From PDF to a Cited Answer</h3>
-              <p className="method-sub">Four steps, run for every paper you add</p>
-              <div className="method-abstract">
-                <h3>Abstract</h3>
-                <p>
-                  Scholar is a question-answering tool for research papers. It
-                  indexes each PDF into passages, keeps the title page intact,
-                  and answers questions using only those passages. Every answer
-                  is shown with the passages it relies on, so it can be checked
-                  against the paper.
-                </p>
-              </div>
-              <ol>
-                {STEPS.map((s) => (
-                  <li key={s.title} className={s.key ? "key" : undefined}>
-                    <h4>{s.title}</h4>
-                    <p>{s.body}</p>
-                  </li>
-                ))}
-              </ol>
-              <p className="method-note">
-                <span>†</span>The step most tools skip, and the reason questions
-                about authorship land.
-              </p>
-              <p className="method-pageno">1</p>
-            </article>
+            <HowItWorks />
           </div>
         </section>
       </main>
 
       <footer className="footer">
-        <div className="wrap">
-          <div className="footer-bar">
+        <div className="footer-inner">
+          <div className="footer-left">
             <span className="brand">
               <BrandMark />
               Scholar
             </span>
-            <div className="footer-right">
-              <span>Answers are only as good as the papers behind them.</span>
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                onClick={() => setFeedbackOpen(true)}
-              >
-                Give feedback
-              </button>
-            </div>
+            <span className="footer-credit">
+              Made with <span className="heart" aria-label="love">♥</span> by Claude and Ritesh
+            </span>
+          </div>
+          <span className="footer-theme">
+            <span className="addr">theme</span> Research Paper Modern Dark
+          </span>
+          <div className="footer-right">
+            <span className="footer-tag">Answers are only as good as the papers behind them.</span>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => setFeedbackOpen(true)}
+            >
+              Give feedback
+            </button>
           </div>
         </div>
       </footer>

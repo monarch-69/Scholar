@@ -392,36 +392,117 @@ button { cursor: pointer; }
 .shelf-empty b { display: block; font-weight: 500; font-size: 19px; color: var(--white); margin-bottom: 6px; }
 .shelf-empty p { margin: 0 auto; max-width: 40ch; color: var(--dim); font-size: 15.5px; }
 
-/* ═══ HOW IT WORKS (a LaTeX "method" page) ══════════════════════════════ */
+/* ═══ HOW IT WORKS: method page + Figure 1, on one timeline ═════════════ */
 
-.method { max-width: 820px; margin: 0 auto; padding: 44px 72px 34px; }
-.method-title { text-align: center; font-weight: 500; font-size: 1.85rem; line-height: 1.25; color: #f4efe3; margin: 0 0 10px; }
-.method-sub { text-align: center; color: var(--dim); margin: 0 0 28px; font-size: 0.98rem; }
-.method-abstract { margin: 0 auto 26px; max-width: 88%; text-align: justify; hyphens: auto; }
+.method-grid {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: 32px; align-items: start;
+}
+.method { padding: 40px 44px 30px; }
+.method-title { text-align: center; font-weight: 500; font-size: 1.7rem; line-height: 1.25; color: #f4efe3; margin: 0 0 8px; }
+.method-sub { text-align: center; color: var(--dim); margin: 0 0 22px; font-size: 0.95rem; }
+.method-abstract { margin: 0 auto 14px; text-align: justify; hyphens: auto; }
 .method-abstract h3 { text-align: center; font-size: 0.92rem; font-weight: 700; margin: 0 0 6px; }
 .method-abstract p { margin: 0; }
 .method ol { list-style: none; margin: 0; padding: 0; counter-reset: sec; }
-.method li { counter-increment: sec; margin: 0 0 18px; text-align: justify; hyphens: auto; }
-.method li h4 { font-size: 1.15rem; font-weight: 700; margin: 0 0 4px; color: var(--white); }
-.method li h4::before { content: counter(sec); display: inline-block; min-width: 1.6em; }
+.method li { counter-increment: sec; margin: 0 0 4px; text-align: justify; hyphens: auto; }
+.method li h4 { font-size: 1.12rem; font-weight: 700; margin: 0 0 4px; color: var(--white); transition: color 0.3s; }
+.method li h4::before { content: counter(sec); display: inline-block; min-width: 1.6em; transition: color 0.3s; }
 .method li.key h4::after { content: "\2020"; color: var(--amber); margin-left: 4px; font-size: 0.8em; vertical-align: super; }
 .method li p { margin: 0; color: #d2d2d2; }
-.method-note { font-size: 0.85rem; color: var(--dim); border-top: 0.5px solid #5a5a5a; padding-top: 8px; margin-top: 24px; }
+.method-note { font-size: 0.85rem; color: var(--dim); border-top: 0.5px solid #5a5a5a; padding-top: 8px; margin-top: 18px; }
 .method-note span { color: var(--amber); margin-right: 4px; }
-.method-pageno { text-align: center; font-size: 0.85rem; color: var(--dim); margin-top: 22px; }
+.method-pageno { text-align: center; font-size: 0.85rem; color: var(--dim); margin-top: 18px; }
 
-/* ═══ FOOTER ════════════════════════════════════════════════════════════ */
-
-.footer { padding: 8px 0 28px; }
-.footer-bar {
-  display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
-  padding: 16px 18px;
-  background: var(--paper); border: 1px solid var(--paper-edge); border-radius: 8px;
-  box-shadow: var(--shadow-md);
-  font-family: var(--mono); font-size: 12px; color: var(--muted);
-  transform: translateY(-1px);
+/* the paragraph Figure 1 is currently showing */
+.method-part {
+  position: relative; margin: 0 -16px; padding: 10px 16px 14px;
+  border-radius: 3px; cursor: pointer; outline-offset: -2px;
+  transition: background 0.3s;
 }
-.footer-bar .brand { font-size: 18px; }
+.method-part:hover { background: rgba(255, 255, 255, 0.025); }
+.method-part::before { /* margin bar */
+  content: ""; position: absolute; left: 0; top: 10px; bottom: 14px; width: 2px;
+  background: var(--amber); border-radius: 1px;
+  transform: scaleY(0); transform-origin: top; transition: transform 0.35s var(--ease);
+}
+.method-part::after { /* how far the figure is through this paragraph */
+  content: ""; position: absolute; left: 16px; right: 16px; bottom: 5px; height: 1px;
+  background: var(--amber-line);
+  transform: scaleX(var(--sp, 0)); transform-origin: left;
+  opacity: 0; transition: opacity 0.3s;
+}
+.method-part.active { background: rgba(227, 179, 65, 0.05); }
+.method-part.active::before { transform: scaleY(1); }
+.method-part.active::after { opacity: 1; }
+.method-part.active h4, .method-part.active h4::before { color: var(--amber); }
+.method-part .hl {
+  background-image: linear-gradient(var(--amber-wash), var(--amber-wash));
+  background-repeat: no-repeat; background-size: 0% 100%;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+  transition: background-size 0.9s var(--ease), color 0.3s;
+}
+.method-part.active .hl { background-size: 100% 100%; color: #fff; }
+
+/* Figure 1 */
+.player { margin: 0; position: sticky; top: 96px; }
+.player-frame { overflow: hidden; }
+.player-stage { position: relative; }
+.player-stage svg { display: block; width: 100%; height: auto; }
+.player-tag {
+  position: absolute; top: 12px; left: 14px; right: 14px;
+  display: flex; gap: 10px; align-items: baseline;
+  font-family: var(--mono); font-size: 11px; color: var(--dim);
+}
+.player-tag span { color: var(--amber); }
+.scene { animation: fade 0.35s ease both; }
+.fig-serif { font-family: var(--serif); }
+.fig-mono { font-family: var(--mono); }
+
+.player-controls {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 14px; border-top: 1px solid var(--border);
+}
+.player-play {
+  width: 30px; height: 30px; flex-shrink: 0; border-radius: 50%; border: none;
+  display: grid; place-items: center;
+  background: var(--white); color: #181818;
+  transition: transform 0.15s var(--ease), background 0.15s;
+}
+.player-play:hover { background: #fff; transform: scale(1.06); }
+.player-track { flex: 1; display: flex; gap: 4px; align-items: center; height: 16px; }
+.player-seg {
+  position: relative; flex-basis: 0; height: 4px; padding: 0; border: none; border-radius: 2px;
+  background: #333; overflow: hidden; cursor: pointer;
+  transition: height 0.15s, background 0.15s;
+}
+.player-seg:hover { height: 7px; background: #444; }
+.player-seg::after {
+  content: ""; position: absolute; inset: 0; background: var(--white);
+  transform: scaleX(var(--f, 0)); transform-origin: left;
+}
+.player-seg.now::after { background: var(--amber); }
+.player-time { font-family: var(--mono); font-size: 11px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.player figcaption { font-size: 0.88rem; color: var(--dim); margin: 14px 4px 0; text-align: center; line-height: 1.5; }
+.player figcaption b { color: var(--text); font-weight: 700; }
+
+/* ═══ FOOTER: full width ════════════════════════════════════════════════ */
+
+.footer { margin-top: 8px; }
+.footer-inner {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px 28px; flex-wrap: wrap;
+  padding: 18px 32px;
+  background: var(--paper); border-top: 1px solid var(--paper-edge);
+  box-shadow: 0 -18px 40px rgba(0, 0, 0, 0.35);
+  font-family: var(--mono); font-size: 12px; color: var(--muted);
+}
+.footer-inner .brand { font-size: 19px; }
+.footer-left { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+.footer-credit { color: var(--dim); }
+.heart { color: var(--amber); display: inline-block; animation: beat 2.4s ease-in-out infinite; }
+@keyframes beat { 0%, 60%, 100% { transform: scale(1); } 30% { transform: scale(1.25); } }
+.footer-theme { color: var(--dim); }
+.footer-theme .addr { color: var(--amber); margin-right: 6px; }
 .footer-right { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
 
 /* ═══ FEEDBACK DIALOG ═══════════════════════════════════════════════════ */
@@ -742,6 +823,8 @@ kbd { font-family: var(--mono); font-size: 10px; padding: 0 4px; border: 1px sol
   .demo { max-width: 560px; }
   .library-grid { grid-template-columns: 1fr; }
   .card { position: static; }
+  .method-grid { grid-template-columns: 1fr; }
+  .player { position: static; order: -1; }
   .method { padding: 36px 34px 28px; }
   .mod-models { display: none; }
 }
@@ -760,7 +843,8 @@ kbd { font-family: var(--mono); font-size: 10px; padding: 0 4px; border: 1px sol
   .shelf-item { grid-template-columns: 1fr; gap: 10px; }
   .shelf-side { justify-content: space-between; }
   .method { padding: 28px 20px 22px; }
-  .method-abstract { max-width: 100%; }
+  .footer-inner { padding: 16px 16px; }
+  .footer-tag { display: none; }
   .method-abstract, .method li { text-align: left; }
 
   .ask-page { padding: 8px; gap: 8px; }
