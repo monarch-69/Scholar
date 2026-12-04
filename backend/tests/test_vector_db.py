@@ -1,59 +1,41 @@
-from typing import List, Tuple
-from langchain_chroma import Chroma
-import uuid
-from langchain_core.documents import Document
+from pathlib import Path
+
+import pytest
+from langchain_ollama import OllamaEmbeddings
 from uuid_utils import uuid7
 
-from utils import Config, load_config
 from vector_store import build_index, create_vector_handle
 
-def _search_documentation(
-    query: str, 
-    vector_store: Chroma
-) -> str:
-        """
-        Search through indexed PDF and save the retrieved chunks to the agent's filesystem
+PDF_PATH = Path(__file__).resolve().parent.parent / "papers" / "25C28_IEEE_Format_Research_Paper.pdf"
+PAPER_TITLE = "AI Assistant For Disabled"
 
-        Args:
-            query: Natural language search query.
 
-        Returns:
-            All the retrieved chunks combined.
-        """
-        
-        retrieved_docs: List[Document] = vector_store.similarity_search(query, k=4)
-        
-        return "+++\n\n+++\n\n".join(doc.page_content for doc in retrieved_docs)
+def test_vector_retrieval_from_db(tmp_path):
+    """Index the sample paper into a throwaway store and find its authors.
 
-# Test 1
-def test_vector_retrieval_from_db():
-    from langchain_text_splitters import RecursiveCharacterTextSplitter
-    from langchain_ollama import OllamaEmbeddings
-    import pymupdf
-    from pdf import get_doc_handle, parse_paper 
+    Uses tmp_path so running the tests never adds chunks to the real store.
+    Needs Ollama running with mxbai-embed-large pulled; skipped otherwise.
+    """
+    embedding_model = OllamaEmbeddings(model="mxbai-embed-large")
+    try:
+        embedding_model.embed_query("ping")
+    except Exception as exc:  # Ollama not running or model not pulled
+        pytest.skip(f"Ollama embeddings unavailable: {exc}")
 
-    PDF_PATH: str = "./papers/25C28_IEEE_Format_Research_Paper.pdf"
-    PAPER_TITLE: str = "AI Assitant For Disabled"
-
-    embedding_model: OllamaEmbeddings = OllamaEmbeddings(
-        model="mxbai-embed-large"
-    )
-    config: Config = load_config()
-    vector_store: Chroma = create_vector_handle(
+    vector_store = create_vector_handle(
         embedding_model,
-        collection_name=config.chroma_collection_name,
-        persistant_dir=config.chroma_persistant_dir
+        collection_name="test_papers",
+        persistant_dir=str(tmp_path / "chroma"),
     )
-    chunks_created: int = build_index(
-        vector_store,
-        str(uuid7()),
-        PAPER_TITLE,
-        pdf_path=PDF_PATH
-    )
-    
-    chunks: str = _search_documentation(
-        "Who are the authors of the research paper `AI Assistant For Disabled`?",
-        vector_store
-    )
+    paper_id = str(uuid7())
 
-    print(f"Chunks: {chunks}\n")
+    chunks_created = build_index(vector_store, paper_id, PAPER_TITLE, pdf_path=str(PDF_PATH))
+    assert chunks_created > 0
+
+    docs = vector_store.similarity_search(
+        f"Who are the authors of the research paper `{PAPER_TITLE}`?",
+        k=4,
+        filter={"id": paper_id},
+    )
+    assert docs, "expected at least one passage back"
+    assert all(doc.metadata["id"] == paper_id for doc in docs)

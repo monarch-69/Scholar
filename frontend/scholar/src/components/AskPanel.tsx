@@ -13,6 +13,14 @@ interface Props {
 
 const EXCERPT_PREVIEW = 260;
 
+/** crypto.randomUUID only exists on https or localhost; opening the dev
+ *  server by LAN address over http would otherwise break asking. */
+let idSeq = 0;
+const newId = (): string =>
+  typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
+    : `t${Date.now().toString(36)}-${(idSeq++).toString(36)}`;
+
 const STATUS_LABEL: Record<string, string> = {
   queued: "waiting",
   processing: "indexing",
@@ -234,7 +242,7 @@ export default function AskPanel({ papers, initialFocusId, onBack }: Props) {
     const q = (override ?? question).trim();
     if (!q || !canAsk) return;
 
-    const id = crypto.randomUUID();
+    const id = newId();
     setTurns((prev) => [
       ...prev,
       { id, question: q, steps: [], answer: null, sources: [], model: null, error: null },

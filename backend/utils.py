@@ -1,10 +1,10 @@
 from dataclasses import dataclass
-from typing import List, Tuple
-from fastapi import Request
+from typing import Annotated, List, Tuple
+from fastapi import FastAPI, Request
 from langchain_core.documents import Document
 from langchain_core.tools import tool as lc_tool
 from psycopg_pool import AsyncConnectionPool
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, StringConstraints
 import asyncio
 import logging
 import numpy as np
@@ -18,15 +18,17 @@ logger = logging.getLogger(__name__)
 class Config(BaseModel):
     chroma_collection_name: str
     chroma_persistant_dir: str
-    upload_file_limit: int
-    meta_db_name: str
-    paper_store_dir: str
+    upload_file_limit: int  # MB
     postgres_conn_string: str
 
 
+# Bounds keep one request from costing unbounded embedding/LLM work.
+PaperId = Annotated[str, StringConstraints(min_length=1, max_length=64)]
+
+
 class AskRequest(BaseModel):
-    question: str
-    paper_ids: List[str]
+    question: Annotated[str, StringConstraints(min_length=1, max_length=2000)]
+    paper_ids: Annotated[List[PaperId], Field(min_length=1, max_length=50)]
 
 
 # ── Agent system prompt ────────────────────────────────────────────────────────
@@ -158,9 +160,10 @@ class SemanticCache:
     agent, tools, or LLM.
     """
 
-    def __init__(self, embedding_model, threshold: float = 0.92):
+    def __init__(self, embedding_model, threshold: float = 0.92, max_entries: int = 500):
         self._model = embedding_model
         self._threshold = threshold
+        self._max_entries = max_entries
         self._entries: List[_CacheEntry] = []
 
     def _cosine(self, a: list, b: list) -> float:
@@ -182,7 +185,7 @@ class SemanticCache:
                 continue
             sim = self._cosine(emb, entry.embedding)
             if sim >= self._threshold:
-                logger.info("Semantic cache HIT (%.3f) for %r", sim, question[:60])
+                logger.info("Semantic cache HIT (%.3f)", sim)
                 return entry.answer, entry.sources, emb
         return None, None, emb
 
@@ -193,6 +196,10 @@ class SemanticCache:
             answer=answer,
             sources=sources,
         ))
+        # Bounded so memory can't grow forever. Rebinding (rather than
+        # deleting in place) keeps a lookup iterating in another thread safe.
+        if len(self._entries) > self._max_entries:
+            self._entries = self._entries[-self._max_entries:]
 
 
 # ── LLM token extraction ───────────────────────────────────────────────────────
@@ -213,21 +220,12 @@ def _extract_token(chunk) -> str:
 
 # ── Config + DB helpers ────────────────────────────────────────────────────────
 
-def load_config(
-    collection_name: str | None = None,
-    persistant_dir: str | None = None,
-    upload_file_limit: int | None = None,
-    meta_db_name: str | None = None,
-    paper_store_dir: str | None = None,
-    postgres_conn_string: str | None = None
-) -> Config:
+def load_config() -> Config:
     return Config(
-        chroma_collection_name=collection_name or os.getenv("CHROMA_COLLECTION_NAME") or "research_papers",
-        chroma_persistant_dir=persistant_dir or os.getenv("CHROMA_PERSISTANT_DIR") or "rag-store/chroma",
-        upload_file_limit=upload_file_limit or int(os.getenv("UPLOAD_FILE_LIMIT") or 100),
-        meta_db_name=meta_db_name or os.getenv("META_DB_NAME") or "research_rag",
-        paper_store_dir=paper_store_dir or os.getenv("PAPER_STORE_DIR") or "user-papers/store",
-        postgres_conn_string=postgres_conn_string or os.getenv("POSTGRES_CONNECTION_STRING") or ""
+        chroma_collection_name=os.getenv("CHROMA_COLLECTION_NAME") or "research_papers",
+        chroma_persistant_dir=os.getenv("CHROMA_PERSISTANT_DIR") or "rag-store/chroma",
+        upload_file_limit=int(os.getenv("UPLOAD_FILE_LIMIT") or 10),
+        postgres_conn_string=os.getenv("POSTGRES_CONNECTION_STRING") or ""
     )
 
 
@@ -239,17 +237,22 @@ async def get_meta_db(request: Request):
 
 
 async def indexer_bg_worker(
-    request: Request,
+    app: FastAPI,
     paper_id: str,
     paper_title: str,
     content: bytes,
 ) -> None:
-    """Background task: index a PDF and update its status in the DB."""
+    """Background task: index a PDF and update its status in the DB.
+
+    A semaphore caps how many PDFs are parsed and embedded at once, so a burst
+    of uploads queues up instead of exhausting CPU and memory.
+    """
     try:
-        chunks_created: int = await asyncio.to_thread(
-            build_index, request.app.state.vector_store, paper_id, paper_title, pdf_content=content
-        )
-        async with request.app.state.meta_db.connection() as connection:
+        async with app.state.index_slots:
+            chunks_created: int = await asyncio.to_thread(
+                build_index, app.state.vector_store, paper_id, paper_title, pdf_content=content
+            )
+        async with app.state.meta_db.connection() as connection:
             await connection.execute(
                 "UPDATE paper_store SET status = 'done', paper_chunks_created = %s WHERE paper_id = %s",
                 (chunks_created, paper_id),
@@ -257,7 +260,7 @@ async def indexer_bg_worker(
     except Exception:
         logger.exception("Failed to index paper %s", paper_id)
         try:
-            async with request.app.state.meta_db.connection() as connection:
+            async with app.state.meta_db.connection() as connection:
                 await connection.execute(
                     "UPDATE paper_store SET status = 'failed' WHERE paper_id = %s",
                     (paper_id,),

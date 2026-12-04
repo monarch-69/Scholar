@@ -14,7 +14,7 @@ A web app for uploading research papers (PDFs) and asking questions about their 
   - `find_contradictions` - retrieves per paper on a topic so the agent can identify conflicting claims
 - **Streaming** - tool calls and the final answer are streamed to the frontend via SSE; the UI shows each tool invocation as it happens, then streams the answer token by token
 - **Source attribution** - after the agent finishes, every document it retrieved is collected and shown as sources under the answer
-- **Explore papers** - browse all indexed papers; ask questions scoped to a single paper or across your whole library
+- **Library** - browse all indexed papers; ask questions scoped to a single paper or across your whole library
 - **Semantic cache** - questions with cosine similarity ≥ 0.92 against a previously answered question (for the same paper set) return the cached answer without touching the agent, tools, or LLM
 
 ## Stack
@@ -26,7 +26,7 @@ A web app for uploading research papers (PDFs) and asking questions about their 
 | LLM / tool orchestration | LangChain · LangChain Google GenAI |
 | Vector store | ChromaDB (persisted to disk) |
 | Embeddings | Ollama - `mxbai-embed-large` |
-| LLM | Google Gemini: `gemini-2.5-flash` answers, `gemini-3.6-flash` is the automatic fallback (override with `GEMINI_PRIMARY_MODEL` / `GEMINI_FALLBACK_MODEL`) |
+| LLM | Google Gemini: `gemini-3.5-flash-lite` answers, `gemini-3.6-flash` is the automatic fallback (override with `GEMINI_PRIMARY_MODEL` / `GEMINI_FALLBACK_MODEL`) |
 | Metadata DB | PostgreSQL |
 | Frontend | React · TypeScript · Vite |
 
@@ -69,13 +69,7 @@ CREATE TABLE paper_store (
 );
 ```
 
-The connection string is hardcoded in `backend/app.py`:
-
-```
-postgres://<user>:<password>@localhost/research_rag
-```
-
-Update it to match your PostgreSQL user, password, and database name.
+The connection string is read from `POSTGRES_CONNECTION_STRING` in `backend/.env` (see step 3).
 
 ### 2 - Ollama
 
@@ -98,11 +92,26 @@ Create `backend/.env`:
 
 ```env
 GOOGLE_API_KEY=your_key_here
+POSTGRES_CONNECTION_STRING=postgresql://<user>:<password>@localhost/research_rag
+
+# Optional (defaults shown)
 CHROMA_COLLECTION_NAME=research_papers
 CHROMA_PERSISTANT_DIR=rag-store/chroma
-UPLOAD_FILE_LIMIT=100
-META_DB_NAME=research_rag
-PAPER_STORE_DIR=user-papers/store
+UPLOAD_FILE_LIMIT=10            # MB, keep in step with the frontend's 10 MB check
+MAX_PDF_PAGES=500               # longer PDFs are rejected
+INDEX_CONCURRENCY=2             # PDFs indexed at the same time
+GEMINI_PRIMARY_MODEL=gemini-3.5-flash-lite
+GEMINI_FALLBACK_MODEL=gemini-3.6-flash
+CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
+SCHOLAR_ENV=                    # set to "production" when deployed (hides /docs)
+```
+
+For tests, install the dev requirements and run pytest (needs Ollama running;
+the test indexes into a temporary store, never your real one):
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
 ```
 
 Start the server:

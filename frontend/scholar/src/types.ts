@@ -29,7 +29,7 @@ export interface IndexAccepted {
   status?: IndexStatus;
 }
 
-/** Body from GET /research/index/{paper_id}/status. */
+/** Body from GET /research/{paper_id}/status. */
 export interface IndexStatusResponse {
   paper_id: string;
   status: IndexStatus;
@@ -43,12 +43,6 @@ export interface Source {
   paper_name: string;
   excerpt: string;
   section?: string;
-}
-
-/** Body from POST /research/ask. */
-export interface AskResponse {
-  answer: string;
-  sources: Source[];
 }
 
 /** Body from GET /research/models. */

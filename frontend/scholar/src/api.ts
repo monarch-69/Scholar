@@ -1,5 +1,4 @@
 import type {
-  AskResponse,
   IndexAccepted,
   IndexFormValues,
   IndexStatusResponse,
@@ -9,11 +8,11 @@ import type {
   Step,
 } from "./types";
 
-export const API_BASE: string =
+const API_BASE: string =
   import.meta.env.VITE_API_BASE ?? "http://localhost:8000";
 
 /** Every backend route in one place. Change paths here and nowhere else. */
-export const ROUTES = {
+const ROUTES = {
   /** POST, multipart. Responds 202 with { paper_id, status }. */
   index: `${API_BASE}/research/index`,
 
@@ -54,7 +53,7 @@ interface ValidationIssue {
  * of issues for 422 validation errors. Handle both, so a 422 says which
  * field failed instead of just "Server returned 422".
  */
-export function describeError(body: unknown, status: number): string {
+function describeError(body: unknown, status: number): string {
   if (body && typeof body === "object" && "detail" in body) {
     const detail = (body as { detail: unknown }).detail;
     if (typeof detail === "string") return detail;
@@ -180,7 +179,7 @@ interface ServerPaper {
 
 /**
  * Fetch all papers stored in the DB and map them to the frontend Paper type.
- * Called once on page load so the Explore section is pre-populated.
+ * Called once on page load so the library is filled on first visit.
  */
 export async function getAllPapers(signal?: AbortSignal): Promise<Paper[]> {
   const res = await fetch(ROUTES.papers, { signal });
@@ -194,24 +193,11 @@ export async function getAllPapers(signal?: AbortSignal): Promise<Paper[]> {
     status: p.status,
     chunks: p.chunks ?? undefined,
     error: undefined,
-    // Papers from the server are either terminal (done/failed) or stuck from
-    // a previous run. Setting submitted_at to 0 means the polling hook will
-    // immediately flag any still-processing paper as failed (overdue check).
-    submitted_at: 0,
+    // The server marks papers orphaned by a restart as failed on startup, so
+    // a paper still processing here really is in progress. Give it the full
+    // polling window from now (0 used to fail it on the first poll).
+    submitted_at: Date.now(),
   }));
-}
-
-export async function askQuestion(
-  question: string,
-  paperIds: string[],
-): Promise<AskResponse> {
-  const res = await fetch(ROUTES.ask, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ question, paper_ids: paperIds }),
-  });
-  if (!res.ok) throw await readError(res);
-  return res.json() as Promise<AskResponse>;
 }
 
 /**
@@ -269,7 +255,12 @@ export async function streamAskQuestion(
         }
         if (!data) continue;
 
-        const payload = JSON.parse(data) as unknown;
+        let payload: unknown;
+        try {
+          payload = JSON.parse(data);
+        } catch {
+          continue; // one malformed event shouldn't end the whole answer
+        }
         if (eventType === "step") onStep(payload as Step);
         else if (eventType === "token") onToken(payload as string);
         else if (eventType === "done")
