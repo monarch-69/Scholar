@@ -118,17 +118,28 @@ button { cursor: pointer; }
     transform 0.7s var(--ease),
     background 0.4s ease 0.15s, border-color 0.4s ease 0.15s, box-shadow 0.4s ease 0.15s;
 }
-.nav-mod-brand { justify-self: start; }
-.nav-mod-links { justify-self: center; }
-.nav-mod-cta { justify-self: end; padding: 0 12px; }
+.nav-mod-brand { justify-self: start; grid-column: 1; }
+.nav-mod-links { justify-self: center; grid-column: 2; }
+.nav-mod-cta { justify-self: end; grid-column: 3; padding: 0 12px; }
 .nav.split .nav-mod {
   background: rgba(24, 24, 24, 0.92);
   backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
   border-color: var(--paper-edge);
   box-shadow: var(--shadow-md);
 }
-.nav.split .nav-mod-brand { transform: translateX(-14px); }
-.nav.split .nav-mod-cta { transform: translateX(14px); }
+/* Outer modules travel out to the screen edges, stopping --edge short.
+   The joined bar spans the .wrap column, so the distance is the margin
+   beside that column plus its padding, minus the gap we keep. */
+.nav {
+  container-type: inline-size; /* 100cqw = visible width, scrollbar excluded */
+  --edge: 24px;
+  --out: max(14px, calc((100vw - min(1120px, 100vw)) / 2 + 32px - var(--edge)));
+}
+@supports (width: 1cqw) {
+  .nav-inner { --out: max(14px, calc((100cqw - min(1120px, 100cqw)) / 2 + 32px - var(--edge))); }
+}
+.nav.split .nav-mod-brand { transform: translateX(calc(var(--out) * -1)); }
+.nav.split .nav-mod-cta { transform: translateX(var(--out)); }
 .brand {
   display: inline-flex; align-items: center; gap: 10px;
   font-family: var(--serif); font-size: 22px; font-weight: 500; color: var(--white);
@@ -903,8 +914,7 @@ kbd { font-family: var(--mono); font-size: 10px; padding: 0 4px; border: 1px sol
   .wrap { padding-inline: 14px; }
   .nav { top: 8px; }
   .nav-mod-links { display: none; }
-  .nav.split .nav-mod-brand { transform: translateX(-6px); }
-  .nav.split .nav-mod-cta { transform: translateX(6px); }
+  .nav-inner { --out: 4px; }
   .section { padding: 96px 0 64px; }
   .hero-section { padding: 110px 0 80px; }
   .watermark { top: 8px; }
