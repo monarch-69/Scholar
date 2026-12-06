@@ -106,6 +106,12 @@ class PassageRegistry:
     """Gives each distinct passage one label for the length of a request."""
     labels: dict[str, str] = field(default_factory=dict)          # passage key -> "P3"
     passages: dict[str, Document] = field(default_factory=dict)   # "P3" -> passage
+    # Current titles from Postgres. A renamed paper shows its new name even
+    # though its passages were stored under the old one.
+    titles: dict[str, str] = field(default_factory=dict)          # paper id -> title
+
+    def title(self, doc: Document) -> str:
+        return self.titles.get(doc.metadata.get("id", "")) or doc.metadata.get("name", "Unknown paper")
 
     @staticmethod
     def _key(doc: Document) -> str:
@@ -124,7 +130,7 @@ class PassageRegistry:
         m = doc.metadata
         where = m.get("section_path") or m.get("section") or "unknown section"
         page = f" | page {m['page']}" if m.get("page") else ""
-        return f"[{self.add(doc)}] {m.get('name', 'Unknown paper')} | {where}{page}\n{passage_text(doc)}"
+        return f"[{self.add(doc)}] {self.title(doc)} | {where}{page}\n{passage_text(doc)}"
 
 
 def cited_labels(answer: str) -> list[str]:
@@ -149,7 +155,7 @@ def build_sources(answer: str, registry: PassageRegistry) -> list[dict]:
             "ref": label,
             "n": len(sources) + 1,
             "paper_id": m.get("id", ""),
-            "paper_name": m.get("name", "Unknown"),
+            "paper_name": registry.title(doc),
             "section": m.get("section_path") or m.get("section"),
             "page": m.get("page"),
             "excerpt": passage_text(doc),

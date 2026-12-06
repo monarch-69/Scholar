@@ -23,7 +23,17 @@ from uuid_utils import uuid7
 from agent import TOOL_LABELS, PaperInfo, PassageRegistry, build_sources, extract_token, make_tools, system_prompt
 from db import get_meta_db
 from security import User, current_user, is_admin, limiter
-from utils import LIBRARY_SCOPE, AskRequest, SearchRequest, SemanticCache, indexer_bg_worker, library_changed, logger
+from summaries import SUMMARY_MAX
+from utils import (
+    LIBRARY_SCOPE,
+    AskRequest,
+    SearchRequest,
+    SemanticCache,
+    SummaryBody,
+    indexer_bg_worker,
+    library_changed,
+    logger,
+)
 from vector_store import delete_paper, passage_text
 
 router = APIRouter(prefix="/research")
@@ -112,9 +122,10 @@ def _check_uuid(paper_id: str) -> str:
 
 
 async def _paper_state(connection: AsyncConnection, paper_id: str):
+    """(status, chunks, error, uploaded_by, summary), or None."""
     async with connection.cursor() as cursor:
         await cursor.execute(
-            "SELECT status, paper_chunks_created, error, uploaded_by FROM paper_store WHERE paper_id = %s",
+            "SELECT status, paper_chunks_created, error, uploaded_by, paper_summary FROM paper_store WHERE paper_id = %s",
             (paper_id,),
         )
         return await cursor.fetchone()
@@ -183,7 +194,7 @@ async def index_research_paper(
         async with connection.cursor() as cursor:
             # The same file twice would only add duplicate passages.
             await cursor.execute(
-                "SELECT 1 FROM paper_store WHERE content_sha256 = %s AND status IN ('done', 'processing') LIMIT 1",
+                "SELECT 1 FROM paper_store WHERE content_sha256 = %s AND status IN ('done', 'processing', 'review') LIMIT 1",
                 (digest,),
             )
             if await cursor.fetchone():
@@ -209,7 +220,7 @@ async def index_research_paper(
         logger.exception("Could not record paper %s", paper_id)
         raise HTTPException(status_code=500, detail="Could not save the paper. Please try again.") from None
 
-    bg_worker.add_task(indexer_bg_worker, request.app, paper_id, paper_title, file_content)
+    bg_worker.add_task(indexer_bg_worker, request.app, paper_id, paper_title, file_content, summary is None)
     request.app.state.metrics.record("upload", user_id=user.user_id, value=size_bytes)
     return {"paper_id": paper_id, "status": "processing"}
 
@@ -258,7 +269,36 @@ async def get_paper_status(paper_id: str, connection: Connection, user: CurrentU
     # Someone else's unfinished upload looks the same as a missing one.
     if state is None or (state[0] != "done" and not _owner(state, user)):
         raise HTTPException(status_code=404, detail="Paper not found.")
-    return {"paper_id": paper_id, "status": state[0], "chunks": state[1], "error": state[2]}
+    return {"paper_id": paper_id, "status": state[0], "chunks": state[1], "error": state[2], "summary": state[4]}
+
+
+# Accept (or edit) a paper's summary
+
+@router.post("/{paper_id}/summary")
+async def save_summary(
+    request: Request, paper_id: str, body: SummaryBody, connection: Connection, user: CurrentUser
+) -> dict:
+    """The uploader accepts the suggested summary, edited or not. A paper in
+    'review' joins the library at this point."""
+    paper_id = _check_uuid(paper_id)
+    state = await _paper_state(connection, paper_id)
+    allowed = _owner(state, user) or is_admin(user)
+    if state is None or (state[0] != "done" and not allowed):
+        raise HTTPException(status_code=404, detail="Paper not found.")
+    if not allowed:
+        raise HTTPException(status_code=403, detail="Only the person who uploaded this paper can change it.")
+    if state[0] not in ("review", "done"):
+        raise HTTPException(status_code=409, detail="The paper isn't ready for that yet.")
+    summary = " ".join(body.summary.split())[:SUMMARY_MAX]
+    if not summary:
+        raise HTTPException(status_code=422, detail="The summary can't be empty.")
+    await connection.execute(
+        "UPDATE paper_store SET paper_summary = %s, status = 'done' WHERE paper_id = %s",
+        (summary, paper_id),
+    )
+    await connection.commit()
+    library_changed(request.app, paper_id)
+    return {"paper_id": paper_id, "status": "done", "summary": summary}
 
 
 # Remove a paper
@@ -297,7 +337,7 @@ async def semantic_search(request: Request, body: SearchRequest, user: CurrentUs
         raise HTTPException(status_code=422, detail="query must not be empty.")
 
     catalog = await request.app.state.catalog.get(request.app.state.meta_db)
-    known = {p.paper_id for p in catalog}
+    titles = {p.paper_id: p.title for p in catalog}
     search_filter = None
     if body.paper_id is not None:
         paper = await _ready_paper(request, catalog, body.paper_id)
@@ -314,14 +354,14 @@ async def semantic_search(request: Request, body: SearchRequest, user: CurrentUs
     results = []
     for doc, distance in hits:
         m = doc.metadata
-        if m.get("id") not in known:
+        if m.get("id") not in titles:
             continue                    # removed, or still indexing
         # Chroma's default distance is squared L2. For unit-length embeddings
         # that is 2 - 2·cos, so this gives back the cosine similarity.
         score = max(0.0, min(1.0, 1.0 - float(distance) / 2.0))
         results.append({
             "paper_id": m.get("id"),
-            "paper_name": m.get("name", "Unknown"),
+            "paper_name": titles[m["id"]],
             "section": m.get("section_path") or m.get("section"),
             "page": m.get("page"),
             "excerpt": passage_text(doc),
@@ -381,7 +421,7 @@ async def ask_papers(request: Request, body: AskRequest, user: CurrentUser) -> S
         for idx, (model_name, llm) in enumerate(llms):
             # New labels for each attempt, so a retry can't cite a passage
             # that only the failed attempt saw.
-            registry = PassageRegistry()
+            registry = PassageRegistry(titles={p.paper_id: p.title for p in catalog})
             agent = create_react_agent(llm, make_tools(vector_store, paper, catalog, registry))
             answer = ""
             last_exc = None

@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field, StringConstraints
 
 from agent import PaperInfo
 from sections import IndexingError
+from summaries import suggest_summary
 from vector_store import build_index, delete_paper
 
 logger = logging.getLogger(__name__)
@@ -47,6 +48,10 @@ class AskRequest(BaseModel):
     question: Question
     # The paper to answer from. None means "help me find papers in the library".
     paper_id: PaperId | None = None
+
+
+class SummaryBody(BaseModel):
+    summary: Annotated[str, StringConstraints(min_length=1, max_length=2000)]
 
 
 class SearchRequest(BaseModel):
@@ -174,24 +179,38 @@ def library_changed(app: FastAPI, paper_id: str | None = None) -> None:
 
 # Indexing job
 
-async def indexer_bg_worker(app: FastAPI, paper_id: str, paper_title: str, content: bytes) -> None:
+async def indexer_bg_worker(
+    app: FastAPI, paper_id: str, paper_title: str, content: bytes, needs_summary: bool = False
+) -> None:
     """Index one PDF in the background and record how it went.
 
     A semaphore limits how many PDFs are parsed and embedded at once, so a
     burst of uploads waits its turn instead of using up CPU and memory.
+
+    When the uploader gave no summary, one is suggested and the paper waits
+    in 'review' until they accept it. Only then does it join the library.
     """
     try:
         async with app.state.index_slots:
-            chunks_created: int = await asyncio.to_thread(
+            result = await asyncio.to_thread(
                 build_index, app.state.vector_store, paper_id, paper_title, pdf_content=content
             )
+        summary = await suggest_summary(app.state.llms, paper_title, result.lead_text) if needs_summary else None
         async with app.state.meta_db.connection() as connection:
-            await connection.execute(
-                "UPDATE paper_store SET status = 'done', paper_chunks_created = %s WHERE paper_id = %s",
-                (chunks_created, paper_id),
-            )
-        library_changed(app)
-        app.state.metrics.record("index_done", value=chunks_created)
+            if needs_summary:
+                await connection.execute(
+                    "UPDATE paper_store SET status = 'review', paper_summary = %s, paper_chunks_created = %s "
+                    "WHERE paper_id = %s",
+                    (summary or None, result.chunks, paper_id),
+                )
+            else:
+                await connection.execute(
+                    "UPDATE paper_store SET status = 'done', paper_chunks_created = %s WHERE paper_id = %s",
+                    (result.chunks, paper_id),
+                )
+        if not needs_summary:
+            library_changed(app)
+        app.state.metrics.record("index_done", value=result.chunks)
     except Exception as exc:
         # Only messages we wrote ourselves are shown to the user; anything
         # else could leak details about the server.

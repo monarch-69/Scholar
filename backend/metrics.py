@@ -1,7 +1,8 @@
 """Usage metrics that don't track people.
 
 What is stored, in app_events:
-- page views, with the view ("home", "ask") and the referring site's host
+- page views, with the page ("home", "ask", "signin") and the referring
+  site's host
 - product events: sign-ups, sign-ins, questions (with answer time and
   model), searches, uploads, and indexing results
 
@@ -42,7 +43,6 @@ _FLUSH_SECONDS = 5.0
 _MAX_QUEUE = 10_000             # if the database is down, don't grow forever
 _BOT_UA = re.compile(r"bot|crawl|spider|slurp|headless|preview|curl|wget|python|httpx|go-http|java/", re.I)
 
-VIEWS = {"home", "ask"}
 
 
 @dataclass(slots=True)

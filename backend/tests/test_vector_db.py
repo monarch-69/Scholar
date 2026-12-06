@@ -29,8 +29,9 @@ def test_vector_retrieval_from_db(tmp_path):
     )
     paper_id = str(uuid7())
 
-    chunks_created = build_index(vector_store, paper_id, PAPER_TITLE, pdf_path=str(PDF_PATH))
-    assert chunks_created > 0
+    result = build_index(vector_store, paper_id, PAPER_TITLE, pdf_path=str(PDF_PATH))
+    assert result.chunks > 0
+    assert result.lead_text
 
     docs = vector_store.similarity_search(
         f"Who are the authors of the research paper `{PAPER_TITLE}`?",

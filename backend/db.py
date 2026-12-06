@@ -74,12 +74,13 @@ CREATE TABLE IF NOT EXISTS app_metric_salts (
 );
 """
 
-# The same PDF can't be in the library twice while it is indexed or done.
-# Kept apart from SCHEMA_SQL: on an old database that already holds
+# The same PDF can't be in the library twice unless the earlier upload
+# failed. Kept apart from SCHEMA_SQL: on an old database that already holds
 # duplicates it fails, and the app should still start.
 _UNIQUE_PDF_SQL = """
-CREATE UNIQUE INDEX IF NOT EXISTS paper_store_sha256_live
-    ON paper_store (content_sha256) WHERE status IN ('done', 'processing');
+DROP INDEX IF EXISTS paper_store_sha256_live;
+CREATE UNIQUE INDEX IF NOT EXISTS paper_store_sha256_active
+    ON paper_store (content_sha256) WHERE status IN ('done', 'processing', 'review');
 """
 
 # Supabase publishes tables in the public schema through its Data API.

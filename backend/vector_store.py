@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+from dataclasses import dataclass
 
 import pymupdf
 from langchain_chroma import Chroma
@@ -44,6 +45,23 @@ def passage_text(doc: Document) -> str:
     return text
 
 
+@dataclass
+class IndexResult:
+    chunks: int
+    # The abstract (or the first section) for writing a summary when the
+    # uploader didn't give one.
+    lead_text: str
+
+
+def _lead_text(sections) -> str:
+    body = [s for s in sections if s.kind != "references" and s.text]
+    for s in body:
+        if s.title.lower().startswith("abstract"):
+            return s.text[:4000]
+    first = next((s for s in body if s.kind == "body"), body[0] if body else None)
+    return first.text[:4000] if first else ""
+
+
 def _open_pdf(pdf_path: str | None, pdf_content: bytes | None) -> pymupdf.Document:
     try:
         return pymupdf.open(pdf_path) if pdf_path else pymupdf.open(stream=pdf_content, filetype="pdf")
@@ -57,9 +75,9 @@ def build_index(
     paper_title: str,
     pdf_path: str | None = None,
     pdf_content: bytes | None = None,
-) -> int:
+) -> IndexResult:
     """Split a paper into sections, cut each section into passages, and store
-    them. Returns how many passages were stored.
+    them. Returns how many passages were stored, and the text to summarise.
 
     Passages never cross a section boundary. The reference list is skipped:
     it is mostly other papers' titles, which would pull unrelated questions
@@ -98,7 +116,7 @@ def build_index(
         raise IndexingError("No text could be read from the PDF. Scanned pages aren't supported yet.")
 
     vector_store.add_documents(documents=chunks, ids=[f"{paper_id}--{i}" for i in range(len(chunks))])
-    return len(chunks)
+    return IndexResult(chunks=len(chunks), lead_text=_lead_text(sections))
 
 
 def paper_chunks(vector_store: Chroma, paper_id: str) -> list[Document]:

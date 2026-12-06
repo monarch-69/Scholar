@@ -12,11 +12,13 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_ollama import OllamaEmbeddings
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 import env  # noqa: F401  (loads .env first)
 from db import create_pool, migrate
 from metrics import Metrics
 from routers.auth import router as auth_router
+from routers.library import router as library_router
 from routers.metrics import router as metrics_router
 from routers.research import router as research_router
 from security import current_user, set_session_cookie
@@ -229,6 +231,7 @@ app.add_middleware(
 )
 
 app.include_router(auth_router)
+app.include_router(library_router)
 app.include_router(metrics_router)
 app.include_router(research_router, dependencies=[Depends(current_user)])
 
@@ -239,7 +242,24 @@ def greetings() -> dict:
     return {"Content": "Greetings", "From": "System"}
 
 
+# Pages of the single-page app; they have no file of their own.
+_PAGES = {"signin", "ask"}
+
+
+class SiteFiles(StaticFiles):
+    """The built site. /signin and /ask get index.html and the app shows
+    the right page; any other missing path is a 404."""
+
+    async def get_response(self, path: str, scope):
+        try:
+            return await super().get_response(path, scope)
+        except StarletteHTTPException as exc:
+            if exc.status_code != 404 or path.strip("/") not in _PAGES:
+                raise
+            return await super().get_response("index.html", scope)
+
+
 if IS_PRODUCTION and (FRONTEND_DIST / "index.html").is_file():
-    app.mount("/", StaticFiles(directory=FRONTEND_DIST, html=True), name="frontend")
+    app.mount("/", SiteFiles(directory=FRONTEND_DIST, html=True), name="frontend")
 elif IS_PRODUCTION:
     logger.warning("No built frontend at %s; serving the API only.", FRONTEND_DIST)

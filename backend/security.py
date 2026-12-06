@@ -228,6 +228,7 @@ limiter = RateLimiter({
     "login_ip": _rule("RATE_LOGIN_IP", "20/900"),
     "signup_ip": _rule("RATE_SIGNUP_IP", "5/3600"),
     "visit_ip": _rule("RATE_VISIT_IP", "60/60"),
+    "library_ip": _rule("RATE_LIBRARY_IP", "60/60"),
 })
 
 
