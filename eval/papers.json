@@ -1,0 +1,88 @@
+{
+  "name": "scholar-eval",
+  "version": "1.0",
+  "created": "2026-12-06",
+  "note": "PDFs are not redistributed. run_eval.py downloads each one from arXiv. Licences are as listed on arXiv; check each paper's page before reusing its text.",
+  "papers": [
+    {
+      "key": "rust-swe",
+      "arxiv": "2602.22764v1",
+      "title": "Evaluating and Improving Automated Repository-Level Rust Issue Resolution with LLM-based Agents",
+      "authors": "Jiahong Xiang, Wenxiao He, Xihua Wang, Hongliang Tian, Yuqun Zhang",
+      "topic": "LLM coding agents, Rust, software engineering benchmark",
+      "license": "CC BY 4.0"
+    },
+    {
+      "key": "agencybench",
+      "arxiv": "2601.11044v2",
+      "title": "AgencyBench: Benchmarking the Frontiers of Autonomous Agents in 1M-Token Real-World Contexts",
+      "authors": "Keyu Li, Junhao Shi, Yang Xiao, Mohan Jiang, Jie Sun, Yunze Wu, Dayuan Fu, Shijie Xia, Xiaojie Cai, Tianze Xu, Weiye Si, Wenjie Li, Dequan Wang, Pengfei Liu",
+      "topic": "LLM agents, long-horizon benchmark",
+      "license": "arXiv.org perpetual non-exclusive license"
+    },
+    {
+      "key": "crypto-rust",
+      "arxiv": "2604.27001v1",
+      "title": "An Empirical Security Evaluation of LLM-Generated Cryptographic Rust Code",
+      "authors": "Mohamed Elsayed, Kenneth Fulton, Jeong Yang",
+      "topic": "LLM code generation, Rust, security",
+      "license": "see arXiv page"
+    },
+    {
+      "key": "crate-hallucination",
+      "arxiv": "2606.08444",
+      "title": "When LLMs Invent Rust Crates: An Empirical Study of Hallucination Patterns and Mitigation",
+      "authors": "Jieming Zheng, Hao Guan, Yepang Liu",
+      "topic": "LLM hallucination, Rust packages, prompt engineering",
+      "license": "see arXiv page"
+    },
+    {
+      "key": "general-agentbench",
+      "arxiv": "2602.18998",
+      "title": "Evaluating Test-Time Scaling of General LLM Agents",
+      "authors": "Xiaochuan Li, Ryan Ming, Pranav Setlur, Abhijay Paladugu, Andy Tang, Hao Kang, Shuai Shao, Rong Jin, Chenyan Xiong",
+      "topic": "LLM agents, test-time scaling",
+      "license": "see arXiv page"
+    },
+    {
+      "key": "r2rag",
+      "arxiv": "2602.20735v1",
+      "title": "RMIT-ADM+S at the MMU-RAG NeurIPS 2025 Competition",
+      "authors": "Kun Ran, Marwah Alaofi, Danula Hettiachchi, Chenglong Ma, Khoi Nguyen Dinh Anh, Khoi Vo Nguyen, Sachin Pathiyan Cherumanal, Lida Rashidi, Falk Scholer, Damiano Spina, Shuoqi Sun, Oleg Zendel",
+      "topic": "retrieval-augmented generation system",
+      "license": "see arXiv page"
+    },
+    {
+      "key": "rt4chart",
+      "arxiv": "2603.27752",
+      "title": "RT4CHART: Retromorphic Testing for Hallucination Detection in RAG Pipelines",
+      "authors": "Boxi Yu, Yuzhong Zhang, Liting Lin, Lionel Briand, Emir Muñoz",
+      "topic": "RAG hallucination detection",
+      "license": "CC BY 4.0"
+    },
+    {
+      "key": "rpc-bench",
+      "arxiv": "2601.14289",
+      "title": "RPC-Bench: A Fine-grained Benchmark for Research Paper Comprehension",
+      "authors": "Yelin Chen, Fanjin Zhang, Suping Sun, Yunhe Pang, Yuanchun Wang, Jian Song, Xiaoyan Li, Lei Hou, Shu Zhao, Jie Tang, Juanzi Li",
+      "topic": "research paper question answering benchmark",
+      "license": "see arXiv page (artifacts stated as CC BY 4.0)"
+    },
+    {
+      "key": "egc",
+      "arxiv": "2606.06748v1",
+      "title": "Evidence Graph Consistency in Retrieval-Augmented Generation: A Model-Dependent Analysis of Hallucination Detection",
+      "authors": "Jianru Shen",
+      "topic": "RAG hallucination detection",
+      "license": "arXiv.org perpetual non-exclusive license"
+    },
+    {
+      "key": "papermind",
+      "arxiv": "2604.21304v2",
+      "title": "PaperMind: Benchmarking Agentic Reasoning and Critique over Scientific Papers in Multimodal LLMs",
+      "authors": "Yanjun Zhao, Tianxin Wei, Jiaru Zou, Xuying Ning, Yuanchen Bei, Lingjie Chen, Simmi Rana, Wendy H. Yang, Hanghang Tong, Jingrui He",
+      "topic": "scientific paper understanding, agentic reasoning benchmark",
+      "license": "arXiv.org perpetual non-exclusive license"
+    }
+  ]
+}
