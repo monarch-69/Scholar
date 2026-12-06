@@ -53,7 +53,7 @@ function statusText(p: Paper): string {
     done: "Ready",
     failed: "Couldn't index",
   };
-  if (p.status === "done" && p.chunks != null) {
+  if (p.status === "done" && p.chunks !== undefined) {
     return `${p.chunks} passage${p.chunks === 1 ? "" : "s"}`;
   }
   return labels[p.status];

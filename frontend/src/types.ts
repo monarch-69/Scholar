@@ -1,6 +1,6 @@
-// The contract between this frontend and the FastAPI backend.
-// Rename a field on the server? Rename it here too, and the compiler
-// will point at every place that needs to change.
+// The shapes the FastAPI backend sends and expects. When a field changes on
+// the server, change it here as well; the compiler then lists every place
+// in the UI that uses it.
 
 /** Where a paper is in the background indexing job. */
 export type IndexStatus = "queued" | "processing" | "done" | "failed";
@@ -66,6 +66,47 @@ export interface SearchHit {
 export interface User {
   username: string;
   email: string;
+  /** Listed in ADMIN_USERS on the server: can see the metrics. */
+  is_admin?: boolean;
+}
+
+/** One UTC day in the admin metrics. */
+export interface MetricsDay {
+  day: string;
+  visitors: number;
+  page_views: number;
+  questions: number;
+  signups: number;
+  active_users: number;
+}
+
+/** Body from GET /admin/metrics. */
+export interface AdminMetrics {
+  days: number;
+  daily: MetricsDay[];
+  totals: {
+    visitor_days: number;
+    page_views: number;
+    signups: number;
+    sign_ins: number;
+    failed_sign_ins: number;
+    questions: number;
+    searches: number;
+    uploads: number;
+    indexing_failed: number;
+    users: number;
+    papers: number;
+  };
+  answers: {
+    errors: number;
+    cached: number;
+    p50_seconds: number | null;
+    p95_seconds: number | null;
+    models: { model: string; count: number }[];
+  };
+  referrers: { host: string; visitors: number }[];
+  active_now: number;
+  capacity: number;
 }
 
 /** Body from GET /research/models. */
@@ -74,7 +115,7 @@ export interface ModelInfo {
   fallback: string | null;
 }
 
-/** One reasoning step emitted during multi-hop retrieval. */
+/** One step the agent reports while it works (a tool call, a model switch). */
 export interface Step {
   type: "planning" | "searching";
   text: string;
@@ -86,10 +127,12 @@ export interface Turn {
   question: string;
   /** The paper asked about, or null for "find papers in the library". */
   paperId: string | null;
-  steps: Step[];   // multi-hop reasoning steps, shown before the answer
-  answer: string | null; // null while the request is in flight
+  steps: Step[];
+  /** null until the first words of the answer arrive. */
+  answer: string | null;
   sources: Source[];
-  model: string | null; // model that answered; null for cached answers
+  /** The model that answered, "cache" for a reused answer, null on error. */
+  model: string | null;
   error: string | null;
 }
 

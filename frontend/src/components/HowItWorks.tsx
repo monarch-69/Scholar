@@ -1,16 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 
-/* ═══════════════════════════════════════════════════════════════════════
-   "How it works": a LaTeX-style method page beside an animated figure.
-   One timeline drives both. As the figure plays, the matching part of the
-   text is highlighted; clicking a part of the text jumps the figure there.
-   ═══════════════════════════════════════════════════════════════════════ */
+// "How it works": a LaTeX-style method page beside an animated figure. One
+// timeline drives both. As the figure plays, the matching part of the text
+// lights up, and clicking a part of the text moves the figure there.
 
 const SCENES = [
   { label: "abstract", dur: 3600 },
   { label: "upload", dur: 5200 },
-  { label: "split into passages", dur: 5200 },
+  { label: "split by section", dur: 5200 },
   { label: "keep the title page whole", dur: 5400 },
   { label: "answer with sources", dur: 6400 },
 ];
@@ -40,7 +38,7 @@ const STEPS = [
   },
 ];
 
-/* ── timeline ────────────────────────────────────────────────────────── */
+// Timeline
 
 function sceneAt(t: number): { scene: number; p: number } {
   for (let i = SCENES.length - 1; i >= 0; i--) {
@@ -100,7 +98,7 @@ function useTimeline(rootRef: React.RefObject<HTMLElement | null>) {
   return { t, playing, toggle, seekScene, ...sceneAt(t) };
 }
 
-/* ── tiny animation helpers ──────────────────────────────────────────── */
+// Tiny animation helpers
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 const ease = (v: number) => 1 - Math.pow(1 - v, 3);
@@ -146,7 +144,7 @@ function Page({ x, y, w = 96, h = 128, children, opacity = 1, stroke = C.edge }:
 
 const WIDTHS = [1, 0.92, 0.97, 0.85, 0.94, 0.7];
 
-/* ── scenes (viewBox 520 × 340) ──────────────────────────────────────── */
+// Scenes (viewBox 520 × 340)
 
 function Intro({ p }: { p: number }) {
   const drop = seg(p, 0, 0.35);
@@ -427,7 +425,7 @@ function Answer({ p }: { p: number }) {
 
 const SCENE_VIEWS = [Intro, Upload, Split, TitlePage, Answer];
 
-/* ── player ──────────────────────────────────────────────────────────── */
+// Player
 
 const fmt = (ms: number) => {
   const s = Math.floor(ms / 1000);

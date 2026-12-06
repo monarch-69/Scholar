@@ -8,8 +8,9 @@ import HeroDemo from "./components/HeroDemo";
 import HowItWorks from "./components/HowItWorks";
 import IndexForm from "./components/IndexForm";
 import Library from "./components/Library";
+import MetricsPanel from "./components/MetricsPanel";
 import SearchPanel from "./components/SearchPanel";
-import { getAllPapers, getMe, removePaper, setUnauthorizedHandler, signOut } from "./api";
+import { getAllPapers, getMe, recordVisit, removePaper, setUnauthorizedHandler, signOut } from "./api";
 import { useIndexPolling } from "./hooks/useIndexPolling";
 import type { PaperPatch } from "./hooks/useIndexPolling";
 import type { Paper, User } from "./types";
@@ -34,6 +35,11 @@ export default function App() {
   // undefined while checking the session cookie, null when signed out.
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [authReason, setAuthReason] = useState<string | undefined>();
+
+  // Count a page view each time the page or the ask view is shown.
+  useEffect(() => {
+    recordVisit(view);
+  }, [view]);
 
   // The nav arrives as one bar and comes apart into three modules.
   useEffect(() => {
@@ -156,6 +162,7 @@ export default function App() {
               {user && <a href="#search">~/search</a>}
               <a href="#how">~/how-it-works</a>
               <a href="#evaluation">~/evaluation</a>
+              {user?.is_admin && <a href="#metrics">~/metrics</a>}
             </nav>
             <div className="nav-mod nav-mod-cta">
               {user ? (
@@ -277,6 +284,16 @@ export default function App() {
             <EvalResults />
           </div>
         </section>
+
+        {user?.is_admin && (
+          <section className="section" id="metrics">
+            <span className="watermark" aria-hidden="true">0x05</span>
+            <div className="wrap">
+              <SectionTitle addr="0x05">metrics</SectionTitle>
+              <MetricsPanel />
+            </div>
+          </section>
+        )}
       </main>
 
       <footer className="footer">

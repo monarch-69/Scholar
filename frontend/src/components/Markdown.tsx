@@ -66,7 +66,7 @@ function parse(src: string): Block[] {
       blocks.push({ kind: "h", text: h[1] });
     } else if (ul || ol) {
       const kind = ul ? "ul" : "ol";
-      const text = (ul ?? ol)![1];
+      const text = ul ? ul[1] : ol ? ol[1] : "";
       if (cur && cur.kind === kind) cur.items.push(text);
       else {
         flush();

@@ -53,7 +53,7 @@ export default function IndexForm({ onAccepted }: Props) {
     setError(null);
     setNotice(null);
 
-    // Offer the filename as a starting title if the field is empty.
+    // Suggest the file name as the title when the field is empty.
     if (!values.paper_title.trim()) {
       const guess = candidate.name
         .replace(/\.pdf$/i, "")
@@ -126,7 +126,7 @@ export default function IndexForm({ onAccepted }: Props) {
       setTouchedTitle(false);
       clearFile();
     } catch (err) {
-      // A cancel is the user's own choice; don't dress it up as an error.
+      // Cancelling was the user's choice, so it isn't shown as an error.
       if (!controller.signal.aborted) {
         setError(err instanceof Error ? err.message : "Couldn't upload that paper.");
       }
@@ -242,6 +242,7 @@ export default function IndexForm({ onAccepted }: Props) {
             disabled={uploading}
             onBlur={() => setTouchedTitle(true)}
             onChange={(e) => update("paper_title", e.target.value)}
+            maxLength={300}
             placeholder="AI Assistant For Disabled"
           />
           {titleMissing && <span className="field-error">A title is required.</span>}
@@ -257,6 +258,7 @@ export default function IndexForm({ onAccepted }: Props) {
             value={values.paper_authors}
             disabled={uploading}
             onChange={(e) => update("paper_authors", e.target.value)}
+            maxLength={1000}
             placeholder="Sonawane, Chaudhari, Hile, Tiwari, Mendke"
           />
         </div>
@@ -270,6 +272,7 @@ export default function IndexForm({ onAccepted }: Props) {
             value={values.paper_summary}
             disabled={uploading}
             onChange={(e) => update("paper_summary", e.target.value)}
+            maxLength={2000}
             placeholder="A line to help you recognise it later"
           />
         </div>

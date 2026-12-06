@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties, FormEvent, KeyboardEvent, ReactNode } from "react";
 import { getModels, streamAskQuestion } from "../api";
 import type { ModelInfo, Paper, Source, Step, Turn } from "../types";
@@ -13,8 +13,8 @@ interface Props {
 
 const EXCERPT_PREVIEW = 260;
 
-/** crypto.randomUUID only exists on https or localhost; opening the dev
- *  server by LAN address over http would otherwise break asking. */
+// crypto.randomUUID only exists on https or localhost. Opening the dev
+// server by its LAN address over plain http would break asking without this.
 let idSeq = 0;
 const newId = (): string =>
   typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
@@ -72,7 +72,6 @@ function jumpToRef(turnId: string, n: number) {
   card.classList.add("flash");
 }
 
-/* ── icons ───────────────────────────────────────────────────────────── */
 
 const Tick = () => (
   <svg className="tick" viewBox="0 0 12 12" fill="none" aria-hidden="true">
@@ -85,7 +84,6 @@ const Chevron = () => (
   </svg>
 );
 
-/* ── pieces ──────────────────────────────────────────────────────────── */
 
 function StepList({ steps, live }: { steps: Step[]; live: boolean }) {
   return (
@@ -204,7 +202,123 @@ function CopyButton({ text }: { text: string }) {
   );
 }
 
-/* ── main ────────────────────────────────────────────────────────────── */
+interface TurnRowProps {
+  turn: Turn;
+  n: number;
+  live: boolean;
+  canAsk: boolean;
+  linked: boolean;
+  onHover: (turnId: string | null) => void;
+  onRetry: (turn: Turn) => void;
+}
+
+/** One question and its answer, in both columns. Memoised: while an answer
+ *  streams, only the row being written re-renders, not the whole transcript. */
+const TurnRow = memo(function TurnRow({ turn, n, live, canAsk, linked, onHover, onRetry }: TurnRowProps) {
+  const searching = live && turn.answer === null && !turn.error;
+  const nums = citeNumbers(turn, live);
+  const cite = (labels: string[], key: string): ReactNode => {
+    const shown = labels.map((l) => nums.get(l)).filter((x): x is number => x !== undefined);
+    if (shown.length === 0) return null; // a label the server didn't recognise
+    return (
+      <sup key={key} className="cite">
+        {shown.map((num, j) => (
+          <button
+            key={j}
+            type="button"
+            className="cite-n"
+            disabled={live}
+            onClick={() => jumpToRef(turn.id, num)}
+            aria-label={`Reference ${num}`}
+          >
+            {num}
+          </button>
+        ))}
+      </sup>
+    );
+  };
+  const hover = {
+    onMouseEnter: () => onHover(turn.id),
+    onMouseLeave: () => onHover(null),
+  };
+
+  return (
+    <div className={`turn${linked ? " linked" : ""}`}>
+      <div className="cell cell-refs" {...hover}>
+        <References turn={turn} n={n} live={live} />
+      </div>
+
+      <div className="cell cell-conv" {...hover}>
+        <div className="msg-user">{turn.question}</div>
+
+        <article className="msg-bot">
+          <p className="who">
+            <span>scholar</span>
+            <span>Q{n}</span>
+          </p>
+
+          {searching ? (
+            <Reading steps={turn.steps} />
+          ) : (
+            turn.steps.length > 0 && (
+              <div className="trail">
+                <details>
+                  <summary>
+                    <Chevron />
+                    {turn.steps.length} step{turn.steps.length === 1 ? "" : "s"} taken
+                  </summary>
+                  <StepList steps={turn.steps} live={false} />
+                </details>
+              </div>
+            )
+          )}
+
+          {turn.error ? (
+            <div className="turn-error" role="alert">
+              <span>{turn.error}</span>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                disabled={!canAsk}
+                onClick={() => onRetry(turn)}
+              >
+                Try again
+              </button>
+            </div>
+          ) : (
+            turn.answer !== null && (
+              <>
+                <div className={`answer${live ? " streaming" : ""}`}>
+                  <Markdown text={turn.answer} cite={cite} />
+                </div>
+                {!live && turn.sources.length > 0 && (
+                  <div className="inline-refs">
+                    {turn.sources.map((s) => (
+                      <RefCard key={s.ref} s={s} turnId={turn.id} />
+                    ))}
+                  </div>
+                )}
+                {!live && (
+                  <div className="turn-meta">
+                    <span>
+                      {turn.model && turn.model !== "cache" ? `answered by ${turn.model}` : "reused from an earlier answer"}
+                      {turn.sources.length > 0 &&
+                        `, ${turn.sources.length} passage${turn.sources.length === 1 ? "" : "s"}`}
+                    </span>
+                    <span className="turn-actions">
+                      <CopyButton text={turn.answer} />
+                    </span>
+                  </div>
+                )}
+              </>
+            )
+          )}
+        </article>
+      </div>
+    </div>
+  );
+});
+
 
 export default function AskPanel({ papers, initialFocusId, onBack }: Props) {
   // One paper, or null for library mode (help finding papers).
@@ -261,14 +375,17 @@ export default function AskPanel({ papers, initialFocusId, onBack }: Props) {
     setTurns((prev) => prev.map((t) => (t.id === id ? fn(t) : t)));
   }
 
-  async function handleSend(override?: string) {
+  /** Asks `override` (a suggestion or a retry) or what's in the box. A retry
+   *  passes the paper the question was first asked about. */
+  async function handleSend(override?: string, paperOverride?: string | null) {
     const q = (override ?? question).trim();
     if (!q || !canAsk) return;
+    const paperId = paperOverride !== undefined ? paperOverride : (selectedPaper?.paper_id ?? null);
 
     const id = newId();
     setTurns((prev) => [
       ...prev,
-      { id, question: q, paperId: selectedPaper?.paper_id ?? null, steps: [], answer: null, sources: [], model: null, error: null },
+      { id, question: q, paperId, steps: [], answer: null, sources: [], model: null, error: null },
     ]);
     if (override === undefined) {
       setQuestion("");
@@ -277,18 +394,40 @@ export default function AskPanel({ papers, initialFocusId, onBack }: Props) {
     }
     setBusy(true);
 
-    // Client-side safety net. The server caps each model attempt at 35 s
-    // (primary, then fallback), so this only fires if the server hangs.
+    // The server gives each model attempt at most 35 s (primary, then
+    // fallback), so this only fires if the server itself hangs.
     const abort = new AbortController();
     const tid = window.setTimeout(() => abort.abort(), 90_000);
+
+    // Tokens arrive faster than the screen redraws. Collect them and add
+    // them to the answer once per frame.
+    let pending = "";
+    let frame = 0;
+    const flush = () => {
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
+      if (!pending) return;
+      const text = pending;
+      pending = "";
+      patchTurn(id, (t) => ({ ...t, answer: (t.answer ?? "") + text }));
+    };
 
     try {
       await streamAskQuestion(
         q,
-        selectedPaper?.paper_id ?? null,
-        (token) => patchTurn(id, (t) => ({ ...t, answer: (t.answer ?? "") + token })),
-        (sources, model) => patchTurn(id, (t) => ({ ...t, sources, model })),
-        (message) => patchTurn(id, (t) => ({ ...t, error: message })),
+        paperId,
+        (token) => {
+          pending += token;
+          if (!frame) frame = requestAnimationFrame(flush);
+        },
+        (sources, model) => {
+          flush();
+          patchTurn(id, (t) => ({ ...t, sources, model }));
+        },
+        (message) => {
+          flush();
+          patchTurn(id, (t) => ({ ...t, error: message }));
+        },
         (step: Step) => patchTurn(id, (t) => ({ ...t, steps: [...t.steps, step] })),
         abort.signal,
       );
@@ -301,6 +440,7 @@ export default function AskPanel({ papers, initialFocusId, onBack }: Props) {
           : "Something went wrong. Try again.";
       patchTurn(id, (t) => ({ ...t, error: msg }));
     } finally {
+      flush();
       window.clearTimeout(tid);
       setBusy(false);
       textareaRef.current?.focus();
@@ -312,6 +452,16 @@ export default function AskPanel({ papers, initialFocusId, onBack }: Props) {
     void handleSend();
   }
 
+  // Stable callbacks, so the memoised rows don't all re-render on each token.
+  const sendRef = useRef(handleSend);
+  useEffect(() => {
+    sendRef.current = handleSend;
+  });
+  const onRetry = useCallback((t: Turn) => void sendRef.current(t.question, t.paperId), []);
+  const onHover = useCallback((turnId: string | null) => {
+    setLinked((cur) => (turnId === null ? null : turnId === cur ? cur : turnId));
+  }, []);
+
   const placeholder = selectedPaper
     ? `Ask about ${selectedPaper.paper_title}`
     : "Describe your topic and Scholar will point you to papers in this library";
@@ -320,7 +470,7 @@ export default function AskPanel({ papers, initialFocusId, onBack }: Props) {
 
   return (
     <div className="ask-page">
-      {/* ── polybar: three separate modules ── */}
+      {/* The top bar: three separate modules. */}
       <header className="polybar">
         <div className="mod mod-brand">
           <button className="mod-back" onClick={onBack} type="button" aria-label="Back to library">
@@ -391,7 +541,7 @@ export default function AskPanel({ papers, initialFocusId, onBack }: Props) {
         )}
       </header>
 
-      {/* ── panel headers, detached from the panels ── */}
+      {/* Column headings sit above the panels, apart from them. */}
       <div className="col-heads">
         <div className="col-head refs">
           <span><span className="addr">0x01</span>references</span>
@@ -408,7 +558,7 @@ export default function AskPanel({ papers, initialFocusId, onBack }: Props) {
         </div>
       </div>
 
-      {/* ── two panels sharing one scroll ── */}
+      {/* Two panels that scroll together. */}
       <section className="workspace">
         <div className="paper panel-bg refs" aria-hidden="true" />
 
@@ -459,111 +609,18 @@ export default function AskPanel({ papers, initialFocusId, onBack }: Props) {
                 </div>
               </div>
             ) : (
-              turns.map((turn, idx) => {
-                const live = busy && turn.id === lastId;
-                const searching = live && turn.answer === null && !turn.error;
-                const n = idx + 1;
-                const nums = citeNumbers(turn, live);
-                const cite = (labels: string[], key: string): ReactNode => {
-                  const shown = labels.map((l) => nums.get(l)).filter((x): x is number => x !== undefined);
-                  if (shown.length === 0) return null; // label the server didn't recognise
-                  return (
-                    <sup key={key} className="cite">
-                      {shown.map((num, j) => (
-                        <button
-                          key={j}
-                          type="button"
-                          className="cite-n"
-                          disabled={live}
-                          onClick={() => jumpToRef(turn.id, num)}
-                          aria-label={`Reference ${num}`}
-                        >
-                          {num}
-                        </button>
-                      ))}
-                    </sup>
-                  );
-                };
-                const hover = {
-                  onMouseEnter: () => setLinked(turn.id),
-                  onMouseLeave: () => setLinked((cur) => (cur === turn.id ? null : cur)),
-                };
-                return (
-                  <div key={turn.id} className={`turn${linked === turn.id ? " linked" : ""}`}>
-                    <div className="cell cell-refs" {...hover}>
-                      <References turn={turn} n={n} live={live} />
-                    </div>
-
-                    <div className="cell cell-conv" {...hover}>
-                      <div className="msg-user">{turn.question}</div>
-
-                      <article className="msg-bot">
-                        <p className="who">
-                          <span>scholar</span>
-                          <span>Q{n}</span>
-                        </p>
-
-                        {searching ? (
-                          <Reading steps={turn.steps} />
-                        ) : (
-                          turn.steps.length > 0 && (
-                            <div className="trail">
-                              <details>
-                                <summary>
-                                  <Chevron />
-                                  {turn.steps.length} step{turn.steps.length === 1 ? "" : "s"} taken
-                                </summary>
-                                <StepList steps={turn.steps} live={false} />
-                              </details>
-                            </div>
-                          )
-                        )}
-
-                        {turn.error ? (
-                          <div className="turn-error" role="alert">
-                            <span>{turn.error}</span>
-                            <button
-                              type="button"
-                              className="btn btn-primary btn-sm"
-                              disabled={!canAsk}
-                              onClick={() => void handleSend(turn.question)}
-                            >
-                              Try again
-                            </button>
-                          </div>
-                        ) : (
-                          turn.answer !== null && (
-                            <>
-                              <div className={`answer${live ? " streaming" : ""}`}>
-                                <Markdown text={turn.answer} cite={cite} />
-                              </div>
-                              {!live && turn.sources.length > 0 && (
-                                <div className="inline-refs">
-                                  {turn.sources.map((s) => (
-                                    <RefCard key={s.ref} s={s} turnId={turn.id} />
-                                  ))}
-                                </div>
-                              )}
-                              {!live && (
-                                <div className="turn-meta">
-                                  <span>
-                                    {turn.model && turn.model !== "cache" ? `answered by ${turn.model}` : "reused from an earlier answer"}
-                                    {turn.sources.length > 0 &&
-                                      `, ${turn.sources.length} passage${turn.sources.length === 1 ? "" : "s"}`}
-                                  </span>
-                                  <span className="turn-actions">
-                                    <CopyButton text={turn.answer} />
-                                  </span>
-                                </div>
-                              )}
-                            </>
-                          )
-                        )}
-                      </article>
-                    </div>
-                  </div>
-                );
-              })
+              turns.map((turn, idx) => (
+                <TurnRow
+                  key={turn.id}
+                  turn={turn}
+                  n={idx + 1}
+                  live={busy && turn.id === lastId}
+                  canAsk={canAsk}
+                  linked={linked === turn.id}
+                  onHover={onHover}
+                  onRetry={onRetry}
+                />
+              ))
             )}
           </div>
         </div>
@@ -580,6 +637,7 @@ export default function AskPanel({ papers, initialFocusId, onBack }: Props) {
                 grow();
               }}
               onKeyDown={onKey}
+              maxLength={2000}
               placeholder={placeholder}
               aria-label="Your question"
             />

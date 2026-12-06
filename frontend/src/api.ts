@@ -1,4 +1,5 @@
 import type {
+  AdminMetrics,
   IndexAccepted,
   IndexFormValues,
   IndexStatusResponse,
@@ -10,15 +11,17 @@ import type {
   User,
 } from "./types";
 
+// In development the API runs on its own port. A production build is served
+// by the API itself, so it calls the same origin.
 const API_BASE: string =
-  import.meta.env.VITE_API_BASE ?? "http://localhost:8000";
+  import.meta.env.VITE_API_BASE ?? (import.meta.env.DEV ? "http://localhost:8000" : "");
 
-/** Every backend route in one place. Change paths here and nowhere else. */
+/** Every backend route, kept in one place. */
 const ROUTES = {
   /** POST, multipart. Responds 202 with { paper_id, status }. */
   index: `${API_BASE}/research/index`,
 
-  /** GET. Returns all papers stored in the DB (all statuses). */
+  /** GET. Finished papers, plus your own uploads in any state. */
   papers: `${API_BASE}/research/papers`,
 
   /** GET. Polled with the paper_id returned by the 202 above. */
@@ -41,6 +44,11 @@ const ROUTES = {
   login: `${API_BASE}/auth/login`,
   logout: `${API_BASE}/auth/logout`,
   me: `${API_BASE}/auth/me`,
+
+  /** POST { view, referrer }. Counts a page view. */
+  visit: `${API_BASE}/metrics/visit`,
+  /** GET ?days=N. Admins only. */
+  adminMetrics: (days: number) => `${API_BASE}/admin/metrics?days=${days}`,
 } as const;
 
 /** The session is an HttpOnly cookie: every request must send it. */
@@ -54,7 +62,7 @@ export function setUnauthorizedHandler(fn: (() => void) | null): void {
 
 export const MAX_BYTES = 10 * 1024 * 1024;
 
-/** An HTTP failure that remembers its status code, so callers can react to 404s. */
+/** An HTTP error that keeps its status code, so callers can handle a 404 differently. */
 export class ApiError extends Error {
   readonly status: number;
 
@@ -204,10 +212,7 @@ interface ServerPaper {
   can_remove?: boolean;
 }
 
-/**
- * Fetch all papers stored in the DB and map them to the frontend Paper type.
- * Called once on page load so the library is filled on first visit.
- */
+/** The library as the signed-in user sees it, loaded once after sign-in. */
 export async function getAllPapers(signal?: AbortSignal): Promise<Paper[]> {
   const res = await fetch(ROUTES.papers, { ...WITH_COOKIE, signal });
   if (!res.ok) throw await readError(res);
@@ -221,24 +226,19 @@ export async function getAllPapers(signal?: AbortSignal): Promise<Paper[]> {
     chunks: p.chunks ?? undefined,
     error: p.error ?? undefined,
     can_remove: p.can_remove ?? false,
-    // The server marks papers orphaned by a restart as failed on startup, so
-    // a paper still processing here really is in progress. Give it the full
-    // polling window from now (0 used to fail it on the first poll).
+    // The server fails papers that a restart cut off, so anything still
+    // indexing here really is in progress. Give it the full polling window.
     submitted_at: Date.now(),
   }));
 }
 
 /**
- * Stream an answer from the server via SSE.
- *
- * The server sends:
- *   event: step    — { type: "planning"|"searching", text: string }
- *   event: token   — each text chunk as it is generated
- *   event: done    — final payload { sources: Source[], model: string | null }
- *   event: error   — error message string
- *
- * Callbacks fire as events arrive.  The returned promise resolves once the
- * stream closes (or rejects on a network-level failure).
+ * Streams an answer over server-sent events. The server sends:
+ *   step   { type, text }        what the agent is doing
+ *   token  "text"                the next piece of the answer
+ *   done   { sources, model }    always last
+ *   error  "message"
+ * The promise resolves when the stream closes and rejects on network errors.
  */
 export async function streamAskQuestion(
   question: string,
@@ -334,7 +334,7 @@ export async function removePaper(paperId: string): Promise<void> {
   if (!res.ok && res.status !== 404) throw await readError(res);
 }
 
-/* ── accounts ───────────────────────────────────────────────────────────── */
+// Accounts
 
 async function postAuth(url: string, body: object): Promise<User> {
   const res = await fetch(url, {
@@ -374,6 +374,23 @@ export async function getMe(signal?: AbortSignal): Promise<User | null> {
   const res = await fetch(ROUTES.me, { ...WITH_COOKIE, signal });
   if (!res.ok) throw await readError(res);
   return ((await res.json()) as { user: User | null }).user;
+}
+
+/** Counts one page view. Failures don't matter here, so they are ignored. */
+export function recordVisit(view: "home" | "ask"): void {
+  void fetch(ROUTES.visit, {
+    ...WITH_COOKIE,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ view, referrer: document.referrer || null }),
+    keepalive: true,
+  }).catch(() => {});
+}
+
+export async function getAdminMetrics(days: number, signal?: AbortSignal): Promise<AdminMetrics> {
+  const res = await fetch(ROUTES.adminMetrics(days), { ...WITH_COOKIE, signal });
+  if (!res.ok) throw await readError(res);
+  return (await res.json()) as AdminMetrics;
 }
 
 export function humanSize(bytes: number): string {

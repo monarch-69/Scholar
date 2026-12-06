@@ -5,6 +5,8 @@ const REPO = "https://github.com/monarch-69/scholar";
 const KINDS = ["Idea", "Bug", "Wrong answer", "Other"] as const;
 type Kind = (typeof KINDS)[number];
 const TITLE_MAX = 80;
+// GitHub refuses very long "new issue" links, so the description is capped.
+const BODY_MAX = 4000;
 
 interface Props {
   open: boolean;
@@ -12,9 +14,9 @@ interface Props {
 }
 
 /**
- * A short issue draft laid out like GitHub's own: a required title, then a
- * description with Write and Preview tabs. Sending opens it as a pre-filled
- * GitHub issue, so feedback lands where it will be read without a backend.
+ * A short issue draft laid out like GitHub's: a required title, then a
+ * description with Write and Preview tabs. Sending opens a pre-filled GitHub
+ * issue in a new tab, so feedback needs no backend of its own.
  */
 export default function FeedbackDialog({ open, onClose }: Props) {
   const [kind, setKind] = useState<Kind>("Idea");
@@ -23,7 +25,9 @@ export default function FeedbackDialog({ open, onClose }: Props) {
   const [tab, setTab] = useState<"write" | "preview">("write");
   const titleRef = useRef<HTMLInputElement>(null);
   const closeRef = useRef(onClose);
-  closeRef.current = onClose;
+  useEffect(() => {
+    closeRef.current = onClose;
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -130,6 +134,7 @@ export default function FeedbackDialog({ open, onClose }: Props) {
               <textarea
                 className="dialog-textarea"
                 value={body}
+                maxLength={BODY_MAX}
                 onChange={(e) => setBody(e.target.value)}
                 placeholder="What happened, what you expected, and the paper or question involved"
                 aria-labelledby="fb-desc-label"

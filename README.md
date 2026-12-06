@@ -16,6 +16,7 @@ A web app for uploading research papers (PDFs) and asking questions about their 
 - **Semantic search** - search passages by meaning, across the library or in one paper, with no AI model involved
 - **Streaming** - tool calls and the answer stream to the browser over SSE
 - **Limits** - at most 100 people active at once (`MAX_ACTIVE_USERS`), per-user rate limits on asking, searching and uploading, and lockout after 5 wrong passwords
+- **Usage metrics** - page views, daily visitors, sign-ups, questions, answer times and errors, on a page only admins see. Visitors are counted without cookies or stored IP addresses (see below)
 - **Semantic cache** - a question very close to an earlier one about the same paper (cosine similarity >= 0.92) reuses the earlier answer
 - **Evaluation** - `eval/` holds a 71-question test set over 10 recent arXiv papers and a script that scores a running server (see [eval/README.md](eval/README.md))
 
@@ -29,14 +30,15 @@ A web app for uploading research papers (PDFs) and asking questions about their 
 | Vector store | ChromaDB (persisted to disk) |
 | Embeddings | Ollama - `mxbai-embed-large` |
 | LLM | Google Gemini: `gemini-3.5-flash-lite` answers, `gemini-3.6-flash` is the automatic fallback (override with `GEMINI_PRIMARY_MODEL` / `GEMINI_FALLBACK_MODEL`) |
-| Metadata DB | PostgreSQL |
+| Metadata DB | PostgreSQL (local, or hosted on Supabase) |
 | Frontend | React · TypeScript · Vite |
 
 ## Project structure
 
 ```
 backend/            FastAPI server: agent.py (prompt, tools, citations), sections.py
-                    (PDF headings), security.py (passwords, sessions, limits)
+                    (PDF headings), security.py (passwords, sessions, limits),
+                    metrics.py (usage numbers), db.py (pool and tables)
 frontend/           React + TypeScript frontend (Vite)
 eval/               Test set, evaluation script and dataset card
 ```
@@ -46,7 +48,7 @@ eval/               Test set, evaluation script and dataset card
 - Python 3.11+
 - Node.js and npm
 - [Ollama](https://ollama.com) running locally with `mxbai-embed-large` pulled
-- PostgreSQL running locally
+- PostgreSQL, running locally or on Supabase
 - A Google AI API key from [aistudio.google.com](https://aistudio.google.com)
 
 ## Setup
@@ -59,9 +61,37 @@ Create an empty database:
 CREATE DATABASE research_rag;
 ```
 
-The backend creates and upgrades its tables (`paper_store`, `app_users`,
-`app_sessions`) on startup. The connection string is read from
-`POSTGRES_CONNECTION_STRING` in `backend/.env` (see step 3).
+The backend creates and upgrades its tables on startup. The connection string
+is read from `POSTGRES_CONNECTION_STRING` in `backend/.env` (see step 3).
+
+#### Using Supabase instead
+
+Supabase gives you a hosted Postgres, and the free plan is enough to start.
+Know its limits: free projects pause after a week with no activity, the
+database is capped at 500 MB, and there are no automatic backups. Take your own
+backups (`pg_dump`) if the data matters, or move to the Pro plan for a site
+with real users.
+
+1. Create a project, open **Connect**, and copy the **Session pooler**
+   connection string (port 5432). It works over IPv4; the direct connection
+   needs IPv6 on the free plan.
+2. Put it in `backend/.env`, with `sslmode=require`:
+
+   ```env
+   POSTGRES_CONNECTION_STRING=postgresql://postgres.<project>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=require
+   PG_POOL_MAX=10
+   ```
+
+   The transaction pooler (port 6543) also works. Prepared statements are
+   switched off for it automatically.
+3. Start the backend. It creates the tables and turns on row level security
+   for them, which keeps Supabase's public Data API from reading them (the
+   app itself connects as their owner, so it isn't affected). Scholar has its
+   own sign-in, so it doesn't use Supabase Auth, and you can turn the Data
+   API off under **Project settings → Data API**.
+
+Never put the database password, or Supabase's `service_role` key, in the
+frontend or in git.
 
 ### 2 - Ollama
 
@@ -80,7 +110,7 @@ source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-Create `backend/.env`:
+Copy `backend/.env.example` to `backend/.env` and fill it in. All the settings:
 
 ```env
 GOOGLE_API_KEY=your_key_here
@@ -95,20 +125,25 @@ INDEX_CONCURRENCY=2             # PDFs indexed at the same time
 GEMINI_PRIMARY_MODEL=gemini-3.5-flash-lite
 GEMINI_FALLBACK_MODEL=gemini-3.6-flash
 CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
-SCHOLAR_ENV=                    # set to "production" when deployed (hides /docs, Secure cookies)
+SCHOLAR_ENV=                    # "production" when deployed: hides /docs, Secure cookies, HSTS/CSP, serves the frontend
+LOG_LEVEL=INFO
+PG_POOL_MAX=10                  # database connections
+PG_DISABLE_PREPARED=            # true behind a transaction-mode pooler (port 6543 is detected automatically)
 
 # Accounts and limits (defaults shown)
 MAX_ACTIVE_USERS=100            # people active in the last ACTIVE_WINDOW_MIN minutes
 ACTIVE_WINDOW_MIN=15
-SESSION_DAYS=7
+SESSION_DAYS=30                 # sliding: each day you use Scholar, the 30 days start again
 COOKIE_SECURE=                  # true/false; defaults to true when SCHOLAR_ENV=production
 TRUSTED_PROXY_HEADER=           # e.g. CF-Connecting-IP behind Cloudflare Tunnel; only trusted from 127.0.0.1
-ADMIN_USERS=                    # comma-separated usernames that may remove any paper
+ADMIN_USERS=                    # comma-separated usernames that see the metrics and may remove any paper
 RATE_ASK=12/60,300/86400        # count/seconds, per user
 RATE_SEARCH=30/60,1000/86400
 RATE_INDEX=5/3600,20/86400
 RATE_LOGIN_IP=20/900            # per IP
 RATE_SIGNUP_IP=5/3600
+RATE_VISIT_IP=60/60
+METRICS_RETENTION_DAYS=180      # usage events older than this are deleted
 ```
 
 Run **one** server process (`--workers 1`). Rate limits, the 100-person
@@ -119,19 +154,24 @@ indexing still work, but have no section information. Remove and re-upload
 them to get section citations and `read_section`. Old papers have no owner, so
 only a user listed in `ADMIN_USERS` can remove them.
 
-For tests, install the dev requirements and run pytest (needs Ollama running;
-the test indexes into a temporary store, never your real one):
+For tests and linting, install the dev requirements. The tests need no
+database; one optional test also needs Ollama and indexes into a temporary
+store, never your real one:
 
 ```bash
 pip install -r requirements-dev.txt
+ruff check .
 python -m pytest
 ```
+
+GitHub Actions runs the same checks, plus the frontend lint and build, on
+every push (`.github/workflows/ci.yml`).
 
 Start the server:
 
 ```bash
 ./start.sh          # development, auto-reload
-./start-prod.sh     # production: one worker, bound to 127.0.0.1:8000
+./start-prod.sh     # production: API and site together on 127.0.0.1:8000
 ```
 
 API runs at `http://localhost:8000`.
@@ -146,13 +186,43 @@ npm run dev
 
 App opens at `http://localhost:5173`.
 
-If your backend is on a different port, copy `.env.example` to `.env` and set `VITE_API_BASE`.
+If your backend is on a different port, set `VITE_API_BASE` in `frontend/.env`.
+
+Check your changes with `npm run lint` and `npm run build`.
+
+## Deploying
+
+1. Build the frontend: `cd frontend && npm ci && npm run build`. In production
+   the backend serves `frontend/dist` itself, so the site and the API share one
+   address and one set of security headers.
+2. In `backend/.env` set `SCHOLAR_ENV=production`, `CORS_ORIGINS=https://your.domain`,
+   `ADMIN_USERS=<your username>` and, behind Cloudflare Tunnel,
+   `TRUSTED_PROXY_HEADER=CF-Connecting-IP`.
+3. Run `backend/start-prod.sh` and point the tunnel at `http://127.0.0.1:8000`.
+
+## Usage metrics
+
+Admins (users in `ADMIN_USERS`) get a **metrics** section on the home page:
+people active now, daily visitors, page views, sign-ups, questions, answer
+times, failed answers, searches, uploads, referring sites, and which model
+answered.
+
+Visitors are counted the way privacy-friendly analytics tools do it. Each page
+view gets an id made by hashing a secret that changes every day together with
+the IP address and browser. No cookie is set, the IP address itself is never
+stored, and old secrets are deleted, so nobody can be followed from one day to
+the next. Browsers that send Do Not Track or Global Privacy Control, and known
+bots, aren't counted. Events older than `METRICS_RETENTION_DAYS` are deleted.
 
 ## Security notes
 
 - Passwords are hashed with Argon2id. Session tokens are random; only their SHA-256 is stored.
 - The session cookie is HttpOnly and SameSite=Lax (Secure in production). State-changing requests from an unknown `Origin` are rejected.
-- Sign-in errors don't reveal whether an account exists. Five wrong passwords lock the account for 15 minutes.
+- Sign-in errors don't reveal whether an account exists. Five wrong passwords lock the account for 15 minutes; the counter is updated atomically, so parallel guesses can't skip it.
+- Password hashing runs off the event loop, so a burst of sign-ins can't stall the server.
+- Request bodies are capped while they arrive (64 KB for JSON, `UPLOAD_FILE_LIMIT` for PDFs).
+- In production every response carries HSTS and a strict Content-Security-Policy, and the site can't be framed.
+- On Supabase, row level security is turned on for every table so the public Data API can't read them.
 - Uploads are checked by their bytes, size and page count. Text from papers is treated as data by the agent prompt, not as instructions.
 - Questions and the passages used to answer them are sent to Google Gemini; the sign-in card says so.
 
