@@ -3,18 +3,19 @@ import type { FormEvent } from "react";
 import { signIn, signUp } from "../api";
 import type { User } from "../types";
 
+type Mode = "signin" | "signup";
+
 interface Props {
   onSignedIn: (user: User) => void;
   /** Shown above the form, e.g. why sign-in is needed right now. */
   reason?: string;
+  initialMode?: Mode;
 }
-
-type Mode = "signin" | "signup";
 
 const PASSWORD_MIN = 10;
 
-export default function AuthCard({ onSignedIn, reason }: Props) {
-  const [mode, setMode] = useState<Mode>("signin");
+export default function AuthCard({ onSignedIn, reason, initialMode = "signin" }: Props) {
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [identifier, setIdentifier] = useState("");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");

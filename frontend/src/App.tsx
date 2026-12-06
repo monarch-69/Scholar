@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import AskPanel from "./components/AskPanel";
-import AuthCard from "./components/AuthCard";
+import AuthPage from "./components/AuthPage";
 import BrandMark from "./components/BrandMark";
 import EvalResults from "./components/EvalResults";
 import FeedbackDialog from "./components/FeedbackDialog";
@@ -10,13 +10,21 @@ import IndexForm from "./components/IndexForm";
 import Library from "./components/Library";
 import MetricsPanel from "./components/MetricsPanel";
 import SearchPanel from "./components/SearchPanel";
-import { getAllPapers, getMe, recordVisit, removePaper, setUnauthorizedHandler, signOut } from "./api";
+import SummaryReview from "./components/SummaryReview";
+import {
+  getAllPapers,
+  getMe,
+  getPublicLibrary,
+  recordVisit,
+  removePaper,
+  setUnauthorizedHandler,
+  signOut,
+} from "./api";
 import { useIndexPolling } from "./hooks/useIndexPolling";
 import type { PaperPatch } from "./hooks/useIndexPolling";
+import { Link, askPath, navigate, signInPath, useRoute } from "./router";
 import type { Paper, User } from "./types";
 import "./styles.css";
-
-type View = "home" | "ask";
 
 function SectionTitle({ addr, children }: { addr: string; children: string }) {
   return (
@@ -26,29 +34,32 @@ function SectionTitle({ addr, children }: { addr: string; children: string }) {
   );
 }
 
+const here = () => window.location.pathname + window.location.search;
+
 export default function App() {
+  const route = useRoute();
   const [papers, setPapers] = useState<Paper[]>([]);
-  const [view, setView] = useState<View>("home");
-  const [askFocusId, setAskFocusId] = useState<string | undefined>();
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [navSplit, setNavSplit] = useState(false);
   // undefined while checking the session cookie, null when signed out.
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [authReason, setAuthReason] = useState<string | undefined>();
+  const [reviewId, setReviewId] = useState<string | null>(null);
+  const prompted = useRef(new Set<string>());
 
-  // Count a page view each time the page or the ask view is shown.
+  // Count a page view each time a page is shown.
   useEffect(() => {
-    recordVisit(view);
-  }, [view]);
+    recordVisit(route.page);
+  }, [route.page]);
 
   // The nav arrives as one bar and comes apart into three modules.
   useEffect(() => {
-    if (view !== "home") return;
+    if (route.page !== "home") return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     setNavSplit(false);
     const id = window.setTimeout(() => setNavSplit(true), reduced ? 0 : 700);
     return () => window.clearTimeout(id);
-  }, [view]);
+  }, [route.page]);
 
   const updatePaper = useCallback((paperId: string, patch: PaperPatch) => {
     setPapers((prev) => {
@@ -59,7 +70,8 @@ export default function App() {
         if (
           merged.status === p.status &&
           merged.chunks === p.chunks &&
-          merged.error === p.error
+          merged.error === p.error &&
+          merged.paper_summary === p.paper_summary
         ) {
           return p;
         }
@@ -75,35 +87,55 @@ export default function App() {
     const controller = new AbortController();
     getMe(controller.signal)
       .then(setUser)
-      .catch(() => setUser(null)); // server unavailable: show sign-in
+      .catch(() => setUser(null)); // server unavailable: treat as signed out
     return () => controller.abort();
   }, []);
 
-  // Any 401 means the session ended: drop to the sign-in card.
+  // Any 401 means the session ended: go to sign-in, then come back here.
   useEffect(() => {
     setUnauthorizedHandler(() => {
       setUser(null);
-      setPapers([]);
-      setView("home");
       setAuthReason("Your session ended. Sign in again to continue.");
+      navigate(signInPath(here()), { replace: true });
     });
     return () => setUnauthorizedHandler(null);
   }, []);
 
-  // Load the library once signed in.
+  // The library: everything you can see when signed in, or the public list.
   useEffect(() => {
-    if (!user) return;
+    if (user === undefined) return;
     const controller = new AbortController();
-    getAllPapers(controller.signal)
+    (user ? getAllPapers(controller.signal) : getPublicLibrary(controller.signal))
       .then(setPapers)
       .catch(() => {}); // server may be unavailable; the empty state covers it
     return () => controller.abort();
   }, [user]);
 
+  // Pages that need (or skip) sign-in.
+  useEffect(() => {
+    if (route.page === "signin" && user) navigate(route.next, { replace: true });
+    if (route.page === "ask" && user === null) {
+      setAuthReason("Sign in to ask questions about the papers.");
+      navigate(signInPath(askPath(route.paper)), { replace: true });
+    }
+  }, [route, user]);
+
+  // A paper of yours that is waiting for its summary to be checked opens
+  // the review dialog, once per paper per visit.
+  useEffect(() => {
+    if (reviewId || !user) return;
+    const waiting = papers.find((p) => p.status === "review" && p.can_remove && !prompted.current.has(p.paper_id));
+    if (waiting) {
+      prompted.current.add(waiting.paper_id);
+      setReviewId(waiting.paper_id);
+    }
+  }, [papers, reviewId, user]);
+
   useIndexPolling(papers, updatePaper);
 
   function onAccepted(paper: Paper) {
-    setPapers((prev) => [paper, ...prev]);
+    // You uploaded it, so you can review and remove it.
+    setPapers((prev) => [{ ...paper, can_remove: true }, ...prev]);
   }
 
   async function onRemove(paperId: string) {
@@ -111,39 +143,55 @@ export default function App() {
     setPapers((prev) => prev.filter((p) => p.paper_id !== paperId));
   }
 
+  function onSummaryAccepted(paperId: string, summary: string) {
+    updatePaper(paperId, { status: "done", paper_summary: summary });
+    setReviewId(null);
+  }
+
   function onSignedIn(u: User) {
     setAuthReason(undefined);
     setUser(u);
+    navigate(route.page === "signin" ? route.next : "/ask", { replace: true });
   }
 
   async function onSignOut() {
     await signOut();
     setUser(null);
-    setPapers([]);
-    setView("home");
+    navigate("/");
   }
 
+  /** Ask about one paper, or (no id) find papers for a topic. Visitors who
+   *  aren't signed in go to sign-in first and come back here after. */
   function openAsk(paperId?: string) {
-    if (!user) {
-      setAuthReason("Sign in to ask questions.");
-      document.getElementById("library")?.scrollIntoView({ behavior: "smooth" });
+    const to = askPath(paperId);
+    if (user) {
+      navigate(to);
       return;
     }
-    setAskFocusId(paperId);
-    setView("ask");
-    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+    setAuthReason(paperId ? "Sign in to ask about this paper." : "Sign in to find papers for your topic.");
+    navigate(signInPath(to));
   }
 
-  function goHome() {
-    setView("home");
-    setAskFocusId(undefined);
+  const reviewPaper = reviewId ? papers.find((p) => p.paper_id === reviewId) : undefined;
+  const review = reviewPaper && (
+    <SummaryReview paper={reviewPaper} onAccepted={onSummaryAccepted} onClose={() => setReviewId(null)} />
+  );
+
+  if (route.page === "signin") {
+    return <AuthPage mode={route.mode} reason={authReason} onSignedIn={onSignedIn} />;
+  }
+
+  if (route.page === "ask") {
+    if (!user) return <div className="page-loading">Checking your session…</div>;
+    return (
+      <>
+        <AskPanel papers={papers} initialFocusId={route.paper ?? undefined} onBack={() => navigate("/#library")} />
+        {review}
+      </>
+    );
   }
 
   const ready = papers.filter((p) => p.status === "done").length;
-
-  if (view === "ask") {
-    return <AskPanel papers={papers} initialFocusId={askFocusId} onBack={goHome} />;
-  }
 
   return (
     <div className="home-page">
@@ -158,9 +206,9 @@ export default function App() {
               </a>
             </div>
             <nav className="nav-mod nav-mod-links nav-links" aria-label="Main">
+              <a href="#how">~/how-it-works</a>
               <a href="#library">~/library</a>
               {user && <a href="#search">~/search</a>}
-              <a href="#how">~/how-it-works</a>
               <a href="#evaluation">~/evaluation</a>
               {user?.is_admin && <a href="#metrics">~/metrics</a>}
             </nav>
@@ -182,9 +230,9 @@ export default function App() {
                   </button>
                 </>
               ) : (
-                <a className="btn btn-primary btn-sm" href="#library">
+                <Link className="btn btn-primary btn-sm" to={signInPath("/ask")}>
                   Sign in
-                </a>
+                </Link>
               )}
             </div>
           </div>
@@ -207,9 +255,14 @@ export default function App() {
               </p>
               <div className="hero-actions">
                 {!user ? (
-                  <a className="btn btn-primary" href="#library">
-                    Sign in to start
-                  </a>
+                  <>
+                    <a className="btn btn-primary" href="#library">
+                      Explore the library
+                    </a>
+                    <Link className="btn btn-quiet" to={signInPath("/ask", "signup")}>
+                      Create an account
+                    </Link>
+                  </>
                 ) : ready > 0 ? (
                   <>
                     <button className="btn btn-primary" type="button" onClick={() => openAsk()}>
@@ -227,7 +280,7 @@ export default function App() {
               </div>
               <p className="hero-note">
                 {ready > 0
-                  ? `${ready} paper${ready === 1 ? " is" : "s are"} ready to ask`
+                  ? `${ready} paper${ready === 1 ? " is" : "s are"} in the library`
                   : "Text-based PDFs up to 10 MB"}
               </p>
             </div>
@@ -235,47 +288,41 @@ export default function App() {
           </div>
         </section>
 
-        <section className="section" id="library">
+        <section className="section" id="how">
           <span className="watermark" aria-hidden="true">0x01</span>
           <div className="wrap">
-            <SectionTitle addr="0x01">library</SectionTitle>
-            {user === undefined ? (
-              <p className="dim">Checking your session…</p>
-            ) : user === null ? (
-              <div className="auth-wrap">
-                <AuthCard onSignedIn={onSignedIn} reason={authReason} />
-              </div>
-            ) : (
-              <div className="library-grid">
-                <IndexForm onAccepted={onAccepted} />
-                <Library
-                  papers={papers}
-                  onRemove={onRemove}
-                  onAskLibrary={() => openAsk()}
-                  onAskPaper={(id) => openAsk(id)}
-                />
-              </div>
-            )}
+            <SectionTitle addr="0x01">how it works</SectionTitle>
+            <HowItWorks />
+          </div>
+        </section>
+
+        <section className="section" id="library">
+          <span className="watermark" aria-hidden="true">0x02</span>
+          <div className="wrap">
+            <SectionTitle addr="0x02">library</SectionTitle>
+            <div className={user ? "library-grid" : undefined}>
+              {user && <IndexForm onAccepted={onAccepted} />}
+              <Library
+                papers={papers}
+                signedIn={Boolean(user)}
+                onOpen={(id) => openAsk(id)}
+                onFindRelated={() => openAsk()}
+                onRemove={onRemove}
+                onReview={setReviewId}
+              />
+            </div>
           </div>
         </section>
 
         {user && (
           <section className="section" id="search">
-            <span className="watermark" aria-hidden="true">0x02</span>
+            <span className="watermark" aria-hidden="true">0x03</span>
             <div className="wrap">
-              <SectionTitle addr="0x02">semantic search</SectionTitle>
+              <SectionTitle addr="0x03">semantic search</SectionTitle>
               <SearchPanel papers={papers} onAskPaper={(id) => openAsk(id)} />
             </div>
           </section>
         )}
-
-        <section className="section" id="how">
-          <span className="watermark" aria-hidden="true">0x03</span>
-          <div className="wrap">
-            <SectionTitle addr="0x03">how it works</SectionTitle>
-            <HowItWorks />
-          </div>
-        </section>
 
         <section className="section" id="evaluation">
           <span className="watermark" aria-hidden="true">0x04</span>
@@ -324,6 +371,7 @@ export default function App() {
       </footer>
 
       <FeedbackDialog open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
+      {review}
     </div>
   );
 }

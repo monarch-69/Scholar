@@ -47,6 +47,11 @@ const ROUTES = {
 
   /** POST { view, referrer }. Counts a page view. */
   visit: `${API_BASE}/metrics/visit`,
+  /** GET. Finished papers, for anyone (no sign-in). */
+  library: `${API_BASE}/library`,
+  /** POST { summary }. The uploader accepts a paper's summary. */
+  summary: (paperId: string) => `${API_BASE}/research/${encodeURIComponent(paperId)}/summary`,
+
   /** GET ?days=N. Admins only. */
   adminMetrics: (days: number) => `${API_BASE}/admin/metrics?days=${days}`,
 } as const;
@@ -232,6 +237,33 @@ export async function getAllPapers(signal?: AbortSignal): Promise<Paper[]> {
   }));
 }
 
+/** What's in the library, for visitors who haven't signed in. */
+export async function getPublicLibrary(signal?: AbortSignal): Promise<Paper[]> {
+  const res = await fetch(ROUTES.library, { ...WITH_COOKIE, signal });
+  if (!res.ok) throw await readError(res);
+  const list = (await res.json()) as Omit<ServerPaper, "status" | "chunks" | "error" | "can_remove">[];
+  return list.map((p) => ({
+    paper_id: p.paper_id,
+    paper_title: p.paper_title,
+    paper_authors: p.paper_authors ?? undefined,
+    paper_summary: p.paper_summary ?? undefined,
+    status: "done",
+    submitted_at: Date.now(),
+  }));
+}
+
+/** Saves the summary the uploader accepted; the paper then joins the library. */
+export async function acceptSummary(paperId: string, summary: string): Promise<string> {
+  const res = await fetch(ROUTES.summary(paperId), {
+    ...WITH_COOKIE,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ summary }),
+  });
+  if (!res.ok) throw await readError(res);
+  return ((await res.json()) as { summary: string }).summary;
+}
+
 /**
  * Streams an answer over server-sent events. The server sends:
  *   step   { type, text }        what the agent is doing
@@ -377,7 +409,7 @@ export async function getMe(signal?: AbortSignal): Promise<User | null> {
 }
 
 /** Counts one page view. Failures don't matter here, so they are ignored. */
-export function recordVisit(view: "home" | "ask"): void {
+export function recordVisit(view: "home" | "ask" | "signin"): void {
   void fetch(ROUTES.visit, {
     ...WITH_COOKIE,
     method: "POST",

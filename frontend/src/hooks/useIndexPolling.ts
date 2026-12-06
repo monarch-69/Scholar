@@ -9,15 +9,15 @@ const BACKOFF = 1.5;
 /** Stop waiting on a paper that still hasn't finished after this long. */
 const GIVE_UP_AFTER_MS = 10 * 60 * 1000;
 
-export type PaperPatch = Partial<Pick<Paper, "status" | "chunks" | "error">>;
+export type PaperPatch = Partial<Pick<Paper, "status" | "chunks" | "error" | "paper_summary">>;
 
 /**
  * Polls the status endpoint for every paper that hasn't finished yet.
  *
- * One loop serves all pending papers. It starts at 1s and backs off to
- * 5s, so a long job doesn't hammer the server. The loop restarts only
- * when the *set* of pending papers changes — a paper finishing, or a
- * new one being uploaded.
+ * One loop serves all pending papers. It starts at 1 s and slows to 5 s,
+ * so a long job doesn't flood the server with requests. The loop restarts
+ * only when the set of pending papers changes: a paper finishing, or a new
+ * one being uploaded.
  */
 export function useIndexPolling(
   papers: Paper[],
@@ -61,7 +61,7 @@ export function useIndexPolling(
           paper !== undefined && now - paper.submitted_at > GIVE_UP_AFTER_MS;
 
         if (result.status === "fulfilled") {
-          const { status, chunks, error } = result.value;
+          const { status, chunks, error, summary } = result.value;
 
           if (!isTerminal(status) && overdue) {
             onUpdateRef.current(id, {
@@ -75,12 +75,13 @@ export function useIndexPolling(
             status,
             chunks: chunks ?? undefined,
             error: error ?? undefined,
+            paper_summary: summary ?? undefined,
           });
           return;
         }
 
-        // 404: the server has no record of this paper — typically it
-        // restarted and lost the job. Waiting longer won't help.
+        // A 404 means the server has no record of the paper, usually because
+        // it restarted and lost the job. Waiting longer won't help.
         const reason: unknown = result.reason;
         if (reason instanceof ApiError && reason.status === 404) {
           onUpdateRef.current(id, {
@@ -90,8 +91,8 @@ export function useIndexPolling(
           return;
         }
 
-        // Anything else is usually a brief blip; keep trying until the
-        // deadline passes.
+        // Anything else is usually a brief network problem, so keep trying
+        // until the deadline passes.
         if (overdue) {
           onUpdateRef.current(id, {
             status: "failed",

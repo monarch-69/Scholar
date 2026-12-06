@@ -120,7 +120,9 @@ export default function IndexForm({ onAccepted }: Props) {
       });
 
       setNotice(
-        `“${title}” is indexing. It will be ready to ask in your library shortly.`,
+        values.paper_summary.trim()
+          ? `“${title}” is indexing. It will be ready to ask in your library shortly.`
+          : `“${title}” is indexing. When it's done, Scholar will suggest a summary for you to check.`,
       );
       setValues(EMPTY);
       setTouchedTitle(false);
@@ -273,7 +275,7 @@ export default function IndexForm({ onAccepted }: Props) {
             disabled={uploading}
             onChange={(e) => update("paper_summary", e.target.value)}
             maxLength={2000}
-            placeholder="A line to help you recognise it later"
+            placeholder="Leave empty and Scholar will suggest one for you to check"
           />
         </div>
 

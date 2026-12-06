@@ -57,12 +57,12 @@ export default function EvalResults() {
 
   if (missing || !report) {
     return (
-      <div className="paper eval-card">
-        <h3 className="eval-title">Evaluation</h3>
+      <div className="paper eval-card eval-pending">
+        <h3 className="eval-title">Evaluation in progress</h3>
         <p className="eval-sub">
           {missing
-            ? "No results published yet. Run eval/run_eval.py against a running server; it writes the numbers shown here. The dataset and every method are described in eval/README.md."
-            : "Loading results…"}
+            ? "We're testing Scholar on a set of questions about recent research papers. The results will be published here soon."
+            : "Loading the results…"}
         </p>
       </div>
     );

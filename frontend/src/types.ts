@@ -2,12 +2,14 @@
 // the server, change it here as well; the compiler then lists every place
 // in the UI that uses it.
 
-/** Where a paper is in the background indexing job. */
-export type IndexStatus = "queued" | "processing" | "done" | "failed";
+/** Where a paper is in the background indexing job. "review" means it was
+ *  indexed without a summary: the uploader has to accept the suggested one
+ *  before it joins the library. */
+export type IndexStatus = "queued" | "processing" | "review" | "done" | "failed";
 
-/** A finished job never changes again, so there is nothing left to poll. */
+/** The server has nothing more to do for this paper, so polling can stop. */
 export function isTerminal(status: IndexStatus): boolean {
-  return status === "done" || status === "failed";
+  return status === "done" || status === "failed" || status === "review";
 }
 
 /** A paper the user has submitted, at whatever stage it has reached. */
@@ -37,6 +39,7 @@ export interface IndexStatusResponse {
   status: IndexStatus;
   chunks?: number | null;
   error?: string | null;
+  summary?: string | null;
 }
 
 /** One passage the answer cited. `ref` is the label the model wrote

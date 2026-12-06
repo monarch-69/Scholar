@@ -1,13 +1,15 @@
-import { useState } from "react";
-import { isTerminal } from "../types";
-import type { IndexStatus, Paper } from "../types";
+import { useMemo, useState } from "react";
+import type { Paper } from "../types";
 
 interface Props {
   papers: Paper[];
-  /** Removes the paper for everyone (server call). Rejects with a message. */
+  signedIn: boolean;
+  /** Ask about a paper (the parent sends visitors to sign in first). */
+  onOpen: (paperId: string) => void;
+  /** Library mode: describe a topic, get papers back. */
+  onFindRelated: () => void;
   onRemove: (paperId: string) => Promise<void>;
-  onAskLibrary: () => void;
-  onAskPaper: (paperId: string) => void;
+  onReview: (paperId: string) => void;
 }
 
 /** Two clicks, so a paper isn't removed for everyone by accident. */
@@ -41,102 +43,140 @@ function RemoveButton({ paper, onRemove }: { paper: Paper; onRemove: Props["onRe
       >
         {busy ? "removing…" : armed ? "confirm remove" : "remove"}
       </button>
-      {error && <span className="shelf-remove-error" role="alert">{error}</span>}
+      {error && <span className="lib-remove-error" role="alert">{error}</span>}
     </>
   );
 }
 
-function statusText(p: Paper): string {
-  const labels: Record<IndexStatus, string> = {
-    queued: "Waiting to index",
-    processing: "Indexing",
-    done: "Ready",
-    failed: "Couldn't index",
-  };
-  if (p.status === "done" && p.chunks !== undefined) {
-    return `${p.chunks} passage${p.chunks === 1 ? "" : "s"}`;
-  }
-  return labels[p.status];
+function matches(p: Paper, words: string[]): boolean {
+  const hay = `${p.paper_title} ${p.paper_authors ?? ""} ${p.paper_summary ?? ""}`.toLowerCase();
+  return words.every((w) => hay.includes(w));
 }
 
-export default function Library({ papers, onRemove, onAskLibrary, onAskPaper }: Props) {
-  const ready = papers.filter((p) => p.status === "done").length;
+/** The library as a set of cards. Your own uploads that aren't finished
+ *  (indexing, waiting for your review, or failed) come first. */
+export default function Library({ papers, signedIn, onOpen, onFindRelated, onRemove, onReview }: Props) {
+  const [filter, setFilter] = useState("");
+
+  const { mine, ready } = useMemo(() => {
+    const words = filter.toLowerCase().split(/\s+/).filter(Boolean);
+    const shown = papers.filter((p) => matches(p, words));
+    return {
+      mine: shown.filter((p) => p.status !== "done"),
+      ready: shown.filter((p) => p.status === "done"),
+    };
+  }, [papers, filter]);
+
+  const total = papers.filter((p) => p.status === "done").length;
 
   return (
-    <div className="paper shelf">
-      <div className="shelf-head">
-        <h3>
-          Papers
+    <div className="lib">
+      <div className="lib-head">
+        <div>
+          <h3 className="lib-title">Explore the library</h3>
+          <p className="lib-sub">
+            {total === 0
+              ? "No papers yet."
+              : `${total} paper${total === 1 ? "" : "s"}. ${signedIn ? "Pick one to ask about it." : "Sign in to ask about any of them."}`}
+          </p>
+        </div>
+        <div className="lib-tools">
           {papers.length > 0 && (
-            <span className="shelf-count">
-              {ready} of {papers.length} ready
-            </span>
+            <input
+              className="lib-filter"
+              type="search"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              placeholder="Filter by title, author or topic"
+              aria-label="Filter the library"
+              maxLength={100}
+            />
           )}
-        </h3>
-        {ready > 0 && (
-          <button className="btn btn-quiet btn-sm" type="button" onClick={onAskLibrary}>
-            Find related papers
-          </button>
-        )}
+          {total > 0 && (
+            <button className="btn btn-quiet btn-sm" type="button" onClick={onFindRelated}>
+              Find papers for my topic
+            </button>
+          )}
+        </div>
       </div>
 
       {papers.length === 0 ? (
-        <div className="shelf-empty">
+        <div className="paper lib-empty">
           <p>
-            <b>Nothing on the shelf yet</b>
-            Add a PDF and it will show up here while it indexes. You can ask
-            questions as soon as it says Ready.
+            <b>The library is empty.</b>
+            {signedIn
+              ? " Add a PDF and it shows up here while it indexes."
+              : " Sign in and add the first paper."}
           </p>
         </div>
+      ) : mine.length + ready.length === 0 ? (
+        <p className="lib-none">No paper matches “{filter}”.</p>
       ) : (
-        <ul className="shelf-list" aria-live="polite">
-          {papers.map((p) => {
-            const pending = !isTerminal(p.status);
-            return (
-              <li
-                key={p.paper_id}
-                className={`shelf-item${pending ? " pending" : ""}`}
-              >
-                <div>
-                  <h4 className="shelf-title">{p.paper_title}</h4>
-                  {p.paper_authors && (
-                    <p className="shelf-authors">{p.paper_authors}</p>
-                  )}
-                  {p.paper_summary && (
-                    <p className="shelf-summary">{p.paper_summary}</p>
-                  )}
-                </div>
-
-                <div className="shelf-side">
-                  <span className={`status ${p.status}`}>
-                    <span className="status-dot" aria-hidden="true" />
-                    {statusText(p)}
-                  </span>
-                  {p.status === "done" && (
-                    <button
-                      type="button"
-                      className="btn btn-quiet btn-sm"
-                      onClick={() => onAskPaper(p.paper_id)}
-                      aria-label={`Ask about ${p.paper_title}`}
-                    >
-                      Ask
+        <ul className="lib-grid" aria-live="polite">
+          {mine.map((p) => (
+            <li key={p.paper_id} className={`paper lib-card mine ${p.status}`}>
+              <div className="lib-card-body">
+                <h4>{p.paper_title}</h4>
+                {p.paper_authors && <p className="lib-authors">{p.paper_authors}</p>}
+                {p.status === "failed" ? (
+                  <p className="lib-error" role="alert">
+                    {p.error ?? "Indexing failed. The PDF may be scanned or have no text layer."}
+                  </p>
+                ) : p.status === "review" ? (
+                  <p className="lib-summary">
+                    {p.paper_summary ?? "No summary yet."}
+                  </p>
+                ) : (
+                  <p className="lib-summary dim">Reading the PDF and indexing it by section…</p>
+                )}
+              </div>
+              <div className="lib-card-foot">
+                <span className={`status ${p.status}`}>
+                  <span className="status-dot" aria-hidden="true" />
+                  {p.status === "review" ? "Needs your review" : p.status === "failed" ? "Couldn't index" : "Indexing"}
+                </span>
+                <span className="lib-actions">
+                  {p.status === "review" && (
+                    <button type="button" className="btn btn-primary btn-sm" onClick={() => onReview(p.paper_id)}>
+                      Review summary
                     </button>
                   )}
-                  {p.status === "done" && p.can_remove && <RemoveButton paper={p} onRemove={onRemove} />}
-                </div>
-
-                {p.status === "failed" && (
-                  <div className="shelf-error" role="alert">
-                    <span>
-                      {p.error ??
-                        "Indexing failed. The PDF may be scanned or have no text layer."}
-                    </span>
+                  {p.status !== "processing" && p.status !== "queued" && p.can_remove && (
                     <RemoveButton paper={p} onRemove={onRemove} />
-                  </div>
+                  )}
+                </span>
+              </div>
+            </li>
+          ))}
+          {ready.map((p) => (
+            <li key={p.paper_id} className="paper lib-card">
+              <button
+                type="button"
+                className="lib-card-body lib-open"
+                onClick={() => onOpen(p.paper_id)}
+                aria-label={signedIn ? `Ask about ${p.paper_title}` : `Sign in to ask about ${p.paper_title}`}
+              >
+                <h4>{p.paper_title}</h4>
+                {p.paper_authors && <p className="lib-authors">{p.paper_authors}</p>}
+                {p.paper_summary ? (
+                  <p className="lib-summary">{p.paper_summary}</p>
+                ) : (
+                  <p className="lib-summary dim">No summary.</p>
                 )}
-              </li>
-            );
-          })}
+              </button>
+              <div className="lib-card-foot">
+                <span className="lib-meta">
+                  {p.chunks !== undefined ? `${p.chunks} passage${p.chunks === 1 ? "" : "s"}` : ""}
+                </span>
+                <span className="lib-actions">
+                  {p.can_remove && <RemoveButton paper={p} onRemove={onRemove} />}
+                  <button type="button" className="btn btn-quiet btn-sm" onClick={() => onOpen(p.paper_id)}>
+                    {signedIn ? "Ask this paper" : "Sign in to ask"}
+                  </button>
+                </span>
+              </div>
+            </li>
+          ))}
         </ul>
       )}
     </div>

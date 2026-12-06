@@ -24,6 +24,7 @@ const newId = (): string =>
 const STATUS_LABEL: Record<string, string> = {
   queued: "waiting",
   processing: "indexing",
+  review: "needs review",
   failed: "failed",
 };
 

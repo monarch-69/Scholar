@@ -4,8 +4,10 @@ A web app for uploading research papers (PDFs) and asking questions about their 
 
 ## What it does
 
-- **Accounts** - sign up with a username, email and password; sessions are HttpOnly cookies. Everyone signed in shares one library
+- **Public library** - anyone can browse the papers as cards (title, authors, summary). Asking needs an account: clicking a paper sends visitors to the sign-in page and back to that paper afterwards
+- **Accounts** - sign up with a username, email and password on `/signin`; sessions are HttpOnly cookies. Everyone signed in shares one library
 - **Upload PDFs** - accepted immediately and indexed in the background; the same PDF can't be added twice
+- **Suggested summaries** - upload without a summary and Scholar writes one from the abstract. You check it, edit it if needed and accept it; only then does the paper join the library
 - **Section-aware indexing** - each PDF is split at its own headings (Abstract, 3.1 Method, Results, ...), then into passages that never cross a section. The title page stays whole and the reference list is skipped
 - **Ask one paper** - pick a paper and ask about it. A LangGraph ReAct agent chooses its tools:
   - `search_paper` - semantic search inside the selected paper
@@ -199,6 +201,25 @@ Check your changes with `npm run lint` and `npm run build`.
    `ADMIN_USERS=<your username>` and, behind Cloudflare Tunnel,
    `TRUSTED_PROXY_HEADER=CF-Connecting-IP`.
 3. Run `backend/start-prod.sh` and point the tunnel at `http://127.0.0.1:8000`.
+
+## Changing a paper's details in Postgres
+
+To rename a paper (or fix its authors or summary) directly in the database:
+
+```sql
+-- find it
+SELECT paper_id, paper_title FROM paper_store WHERE paper_title ILIKE '%assistant%';
+
+-- change it (use the paper_id from above)
+UPDATE paper_store SET paper_title = 'AI Assistant for the Disabled'
+WHERE paper_id = '01a24c62-14bd-7011-bd45-e40c8dbfc488';
+```
+
+Run it with `psql "$POSTGRES_CONNECTION_STRING"`, or in Supabase's SQL editor.
+The site shows the new title within a minute (the paper list is cached for
+60 seconds), including in answers' reference cards. Passages were embedded
+with the old title, so search quality is slightly better after a re-upload,
+but that isn't needed.
 
 ## Usage metrics
 
