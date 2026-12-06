@@ -72,33 +72,56 @@ export default function Library({ papers, signedIn, onOpen, onFindRelated, onRem
   return (
     <div className="lib">
       <div className="lib-head">
-        <div>
-          <h3 className="lib-title">Explore the library</h3>
-          <p className="lib-sub">
-            {total === 0
-              ? "No papers yet."
-              : `${total} paper${total === 1 ? "" : "s"}. ${signedIn ? "Pick one to ask about it." : "Sign in to ask about any of them."}`}
+        <h3 className="lib-title">Explore the library</h3>
+        <p className="lib-sub">
+          {total === 0
+            ? "No papers yet."
+            : signedIn
+              ? "Find papers for what you're working on, or pick one to ask about it."
+              : "Browse what's here. Sign in to ask about any paper."}
+        </p>
+      </div>
+
+      {total > 0 && (
+        <>
+          <div className="lib-find">
+            <div>
+              <p className="lib-find-title">Find papers for my topic</p>
+              <p className="lib-find-sub">
+                Describe what you're working on, and Scholar points you to the papers here that fit, and why.
+              </p>
+            </div>
+            <button className="btn btn-primary" type="button" onClick={onFindRelated}>
+              Describe my topic
+            </button>
+          </div>
+          <p className="lib-or" role="separator">
+            <span>or</span>
           </p>
-        </div>
-        <div className="lib-tools">
-          {papers.length > 0 && (
+        </>
+      )}
+
+      {papers.length > 0 && (
+        <div className="lib-browse">
+          <p className="lib-browse-title">
+            Browse {total} paper{total === 1 ? "" : "s"}
+          </p>
+          <label className="lib-search">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <circle cx="7" cy="7" r="4.75" stroke="currentColor" strokeWidth="1.5" />
+              <path d="m10.5 10.5 3.5 3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+            </svg>
             <input
-              className="lib-filter"
               type="search"
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
               placeholder="Filter by title, author or topic"
-              aria-label="Filter the library"
+              aria-label="Filter the papers"
               maxLength={100}
             />
-          )}
-          {total > 0 && (
-            <button className="btn btn-quiet btn-sm" type="button" onClick={onFindRelated}>
-              Find papers for my topic
-            </button>
-          )}
+          </label>
         </div>
-      </div>
+      )}
 
       {papers.length === 0 ? (
         <div className="paper lib-empty">

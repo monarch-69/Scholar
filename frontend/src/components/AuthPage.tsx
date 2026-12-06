@@ -18,7 +18,10 @@ export default function AuthPage({ mode, reason, onSignedIn }: Props) {
           <BrandMark />
           Scholar
         </Link>
-        <Link to="/#library" className="btn-text">
+        <Link to="/#library" className="btn-text back-link">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M13 8H3.5M7.5 3.5 3 8l4.5 4.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
           back to the library
         </Link>
       </header>

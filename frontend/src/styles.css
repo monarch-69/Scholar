@@ -390,21 +390,35 @@ button { cursor: pointer; }
 .msg.ok { color: var(--green); background: rgba(126, 231, 135, 0.07); }
 
 /* Library cards */
-.lib-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 18px; flex-wrap: wrap; margin-bottom: 18px; }
+.lib-head { margin-bottom: 18px; }
 .lib-title { font-size: 1.45rem; font-weight: 500; color: #f4efe3; margin: 0; }
 .lib-sub { font-size: 15px; color: var(--dim); margin: 4px 0 0; }
-.lib-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.lib-filter {
-  background: var(--paper); border: 1px solid var(--border-2); border-radius: 4px;
-  height: 34px; padding: 0 12px; width: 260px; font-size: 15px; color: var(--text);
+.lib-find {
+  display: flex; align-items: center; justify-content: space-between; gap: 24px;
+  background: var(--paper); border: 1px solid var(--border); border-radius: 6px; padding: 18px 22px;
 }
-.lib-filter:focus { outline: none; border-color: #9a9a9a; box-shadow: 0 0 0 3px rgba(255,255,255,0.06); }
-.lib-filter::placeholder { color: var(--muted); }
+.lib-find-title { font-family: var(--mono); font-size: 13px; color: var(--white); margin: 0; }
+.lib-find-sub { font-size: 15px; color: var(--dim); margin: 4px 0 0; max-width: 60ch; }
+.lib-find .btn { flex: none; }
+.lib-or { display: flex; align-items: center; gap: 14px; margin: 22px 0; color: var(--muted); font-family: var(--mono); font-size: 12px; }
+.lib-or::before, .lib-or::after { content: ""; flex: 1; height: 0.5px; background: #5a5a5a; }
+.lib-browse { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+.lib-browse-title { font-family: var(--mono); font-size: 13px; color: var(--white); margin: 0; }
+.lib-search {
+  display: flex; align-items: center; gap: 8px; width: 300px; height: 36px; padding: 0 12px;
+  background: var(--paper); border: 1px solid var(--border-2); border-radius: 4px; color: var(--muted);
+}
+.lib-search:focus-within { border-color: #9a9a9a; box-shadow: 0 0 0 3px rgba(255,255,255,0.06); }
+.lib-search input { flex: 1; min-width: 0; background: none; border: none; outline: none; font-size: 15px; color: var(--text); }
+.lib-search input::placeholder { color: var(--muted); }
 .lib-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 16px; }
 .lib-card { display: flex; flex-direction: column; padding: 0; min-height: 210px; animation: card-in 0.4s var(--ease) both; }
 @keyframes card-in { from { opacity: 0; transform: translateY(-6px); } }
 .lib-card-body { flex: 1; padding: 18px 20px 10px; text-align: left; }
-.lib-open { background: none; border: none; color: inherit; font: inherit; cursor: pointer; border-radius: 6px 6px 0 0; }
+.lib-open {
+  display: flex; flex-direction: column; justify-content: flex-start; width: 100%;
+  background: none; border: none; color: inherit; font: inherit; cursor: pointer; border-radius: 6px 6px 0 0;
+}
 .lib-open:hover h4 { text-decoration: underline; text-decoration-color: #777; text-underline-offset: 3px; }
 .lib-card h4 { font-size: 18px; font-weight: 500; line-height: 1.3; margin: 0; color: var(--white); }
 .lib-authors { font-size: 14px; font-style: italic; color: var(--dim); margin: 4px 0 0; }
@@ -909,6 +923,7 @@ kbd { font-family: var(--mono); font-size: 10px; padding: 0 4px; border: 1px sol
 .auth-page { min-height: 100vh; display: flex; flex-direction: column; background: linear-gradient(180deg, #2e2e2e, #232323); }
 .auth-top { display: flex; justify-content: space-between; align-items: center; padding: 22px 28px; }
 .auth-top .brand { color: var(--white); text-decoration: none; }
+.back-link { display: inline-flex; align-items: center; gap: 6px; }
 .auth-main { flex: 1; display: flex; align-items: center; justify-content: center; padding: 12px 18px 64px; }
 .page-loading { min-height: 100vh; display: grid; place-items: center; font-family: var(--mono); font-size: 12.5px; color: var(--muted); }
 .eval-pending .eval-sub { max-width: 60ch; }
@@ -1054,8 +1069,9 @@ kbd { font-family: var(--mono); font-size: 10px; padding: 0 4px; border: 1px sol
   .watermark { top: 8px; }
   .demo-sheet { padding: 22px 22px 26px; margin-right: 18px; }
   .demo-result { right: 0; }
-  .lib-filter { width: 100%; }
-  .lib-tools { width: 100%; }
+  .lib-find { flex-direction: column; align-items: stretch; gap: 14px; padding: 16px; }
+  .lib-browse { flex-direction: column; align-items: stretch; }
+  .lib-search { width: 100%; }
   .method { padding: 28px 20px 22px; }
   .footer-inner { padding: 16px 16px; }
   .footer-tag { display: none; }
