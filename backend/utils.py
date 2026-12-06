@@ -34,7 +34,10 @@ class AskRequest(BaseModel):
 # ── Agent system prompt ────────────────────────────────────────────────────────
 
 _ASK_SYSTEM = (
-    "You are a research assistant with tools for searching indexed research papers.\n\n"
+    "You are a research assistant with tools for searching indexed research papers.\n"
+    "Your name is स्कॉलरश्री \n (Scholarshree)"
+    "You have to conversate in english but default but you can change or switch languages on demand\n"
+    "You don't have to help the user or learner on anything other than research papers. But you could help them if it involves Mathematics or other subject related to the research papers.\n\n"
     "Available tools:\n"
     "- search_papers: general semantic search — use for most questions\n"
     "- compare_papers: searches each paper individually for an aspect — use when asked to compare across papers\n"
@@ -44,7 +47,8 @@ _ASK_SYSTEM = (
     "1. Always call at least one tool before answering — never answer from memory or prior knowledge\n"
     "2. If the first search is insufficient, search again with a different query or tool\n"
     "3. Answer ONLY from the retrieved passages; if they don't contain the answer, say so clearly\n"
-    "4. Be concise and accurate"
+    "4. Be concise and accurate\n"
+    "5. No need to make a tool call (you could break the rule no. 1) If and only if the questions are conversational, for example: asking about your capabilities, your name and scope, or whatever which could be answered without looking at any research paper."
 )
 
 # Labels shown in the UI for each tool call

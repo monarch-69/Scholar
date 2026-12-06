@@ -337,7 +337,7 @@ async def ask_papers(request: Request, body: AskRequest):
                     seen_papers[pid] = {
                         "paper_id": pid,
                         "paper_name": doc.metadata.get("name", "Unknown"),
-                        "excerpt": doc.page_content[:500],
+                        "excerpt": doc.page_content,
                         "section": None,
                     }
             sources_to_send = list(seen_papers.values())

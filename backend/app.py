@@ -109,7 +109,7 @@ from routers.research import router as research_router
 app.include_router(research_router)
 
 # A test handler, just to test the system
-@app.get("/")
+@app.get("/greet")
 def greetings():
     return {
         "Content": "Greetings",
