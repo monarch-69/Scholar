@@ -1,11 +1,49 @@
+import { useState } from "react";
 import { isTerminal } from "../types";
 import type { IndexStatus, Paper } from "../types";
 
 interface Props {
   papers: Paper[];
-  onDismiss: (paperId: string) => void;
-  onAskAll: () => void;
+  /** Removes the paper for everyone (server call). Rejects with a message. */
+  onRemove: (paperId: string) => Promise<void>;
+  onAskLibrary: () => void;
   onAskPaper: (paperId: string) => void;
+}
+
+/** Two clicks, so a paper isn't removed for everyone by accident. */
+function RemoveButton({ paper, onRemove }: { paper: Paper; onRemove: Props["onRemove"] }) {
+  const [armed, setArmed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <>
+      <button
+        type="button"
+        className={`btn-text${armed ? " danger" : ""}`}
+        disabled={busy}
+        onBlur={() => setArmed(false)}
+        onClick={async () => {
+          if (!armed) {
+            setArmed(true);
+            return;
+          }
+          setBusy(true);
+          setError(null);
+          try {
+            await onRemove(paper.paper_id);
+          } catch (err) {
+            setError(err instanceof Error ? err.message : "Couldn't remove it.");
+            setBusy(false);
+            setArmed(false);
+          }
+        }}
+        aria-label={armed ? `Confirm removing ${paper.paper_title}` : `Remove ${paper.paper_title}`}
+      >
+        {busy ? "removing…" : armed ? "confirm remove" : "remove"}
+      </button>
+      {error && <span className="shelf-remove-error" role="alert">{error}</span>}
+    </>
+  );
 }
 
 function statusText(p: Paper): string {
@@ -21,7 +59,7 @@ function statusText(p: Paper): string {
   return labels[p.status];
 }
 
-export default function Library({ papers, onDismiss, onAskAll, onAskPaper }: Props) {
+export default function Library({ papers, onRemove, onAskLibrary, onAskPaper }: Props) {
   const ready = papers.filter((p) => p.status === "done").length;
 
   return (
@@ -35,9 +73,9 @@ export default function Library({ papers, onDismiss, onAskAll, onAskPaper }: Pro
             </span>
           )}
         </h3>
-        {ready > 1 && (
-          <button className="btn btn-quiet btn-sm" type="button" onClick={onAskAll}>
-            Ask across all {ready}
+        {ready > 0 && (
+          <button className="btn btn-quiet btn-sm" type="button" onClick={onAskLibrary}>
+            Find related papers
           </button>
         )}
       </div>
@@ -84,6 +122,7 @@ export default function Library({ papers, onDismiss, onAskAll, onAskPaper }: Pro
                       Ask
                     </button>
                   )}
+                  {p.status === "done" && p.can_remove && <RemoveButton paper={p} onRemove={onRemove} />}
                 </div>
 
                 {p.status === "failed" && (
@@ -92,13 +131,7 @@ export default function Library({ papers, onDismiss, onAskAll, onAskPaper }: Pro
                       {p.error ??
                         "Indexing failed. The PDF may be scanned or have no text layer."}
                     </span>
-                    <button
-                      type="button"
-                      className="btn-text"
-                      onClick={() => onDismiss(p.paper_id)}
-                    >
-                      Remove
-                    </button>
+                    <RemoveButton paper={p} onRemove={onRemove} />
                   </div>
                 )}
               </li>

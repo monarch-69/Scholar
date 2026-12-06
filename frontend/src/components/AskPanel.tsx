@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { CSSProperties, FormEvent, KeyboardEvent } from "react";
+import type { CSSProperties, FormEvent, KeyboardEvent, ReactNode } from "react";
 import { getModels, streamAskQuestion } from "../api";
 import type { ModelInfo, Paper, Source, Step, Turn } from "../types";
 import BrandMark from "./BrandMark";
@@ -27,23 +27,49 @@ const STATUS_LABEL: Record<string, string> = {
   failed: "failed",
 };
 
-function suggestionsFor(count: number) {
-  const one = count === 1;
+function suggestionsFor(paperMode: boolean) {
+  if (paperMode) {
+    return [
+      { q: "Who wrote this paper, and where are they from?", hint: "authors and affiliations" },
+      { q: "What problem does this paper set out to solve?", hint: "motivation" },
+      { q: "Explain the method section step by step.", hint: "reads the whole section" },
+      { q: "What are the main results and limitations?", hint: "findings" },
+    ];
+  }
   return [
-    {
-      q: one ? "Who wrote this paper, and where are they from?" : "Who wrote each of these papers?",
-      hint: "authors and affiliations",
-    },
-    {
-      q: one ? "What problem does this paper set out to solve?" : "What problem does each paper set out to solve?",
-      hint: "motivation",
-    },
-    {
-      q: one ? "Summarise the method in a few sentences." : "How do their methods differ?",
-      hint: one ? "approach" : "comparison",
-    },
-    { q: "What are the main results and limitations?", hint: "findings" },
+    { q: "Which papers in the library are about large language models?", hint: "find papers" },
+    { q: "I'm writing a paper on retrieval-augmented generation. Which papers here are related?", hint: "related work" },
+    { q: "What papers are in the library?", hint: "browse" },
+    { q: "Which paper should I read to learn about evaluation methods?", hint: "where to start" },
   ];
+}
+
+/** Citation numbers for a turn: the server's numbering once the answer is
+ *  done; while streaming, a provisional numbering by first appearance. */
+function citeNumbers(turn: Turn, live: boolean): Map<string, number> {
+  const map = new Map<string, number>();
+  if (!live) {
+    for (const s of turn.sources) map.set(s.ref, s.n);
+    return map;
+  }
+  const groups = (turn.answer ?? "").match(/\[P\d+(?:\s*[,;]\s*P\d+)*\]/g) ?? [];
+  for (const g of groups) {
+    for (const label of g.match(/P\d+/g) ?? []) {
+      if (!map.has(label)) map.set(label, map.size + 1);
+    }
+  }
+  return map;
+}
+
+/** Scroll to the reference card a footnote points at and flash it. */
+function jumpToRef(turnId: string, n: number) {
+  const cards = Array.from(document.querySelectorAll<HTMLElement>(`[data-ref="${turnId}-${n}"]`));
+  const card = cards.find((el) => el.offsetParent !== null) ?? cards[0];
+  if (!card) return;
+  card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  card.classList.remove("flash");
+  void card.offsetWidth; // restart the animation
+  card.classList.add("flash");
 }
 
 /* ── icons ───────────────────────────────────────────────────────────── */
@@ -100,19 +126,23 @@ function Reading({ steps }: { steps: Step[] }) {
   );
 }
 
-function RefCard({ s, n }: { s: Source; n: number }) {
+function RefCard({ s, turnId }: { s: Source; turnId: string }) {
   const [open, setOpen] = useState(false);
+  const n = s.n;
   const text = s.excerpt.trim();
   const long = text.length > EXCERPT_PREVIEW;
   const shown = open || !long ? text : `${text.slice(0, EXCERPT_PREVIEW).trimEnd()}…`;
   return (
-    <div className="ref-card" style={{ "--i": n - 1 } as CSSProperties}>
+    <div className="ref-card" data-ref={`${turnId}-${n}`} style={{ "--i": n - 1 } as CSSProperties}>
       <span className="ref-n">[{n}]</span>
       <div>
-        <p className="ref-paper">
-          {s.paper_name}
-          {s.section && `, ${s.section}`}
-        </p>
+        <p className="ref-paper">{s.paper_name}</p>
+        {(s.section || s.page) && (
+          <p className="ref-where">
+            {s.section}
+            {s.page ? `${s.section ? ", " : ""}p. ${s.page}` : ""}
+          </p>
+        )}
         <p className="ref-excerpt">
           <mark>{shown}</mark>
         </p>
@@ -144,10 +174,12 @@ function References({ turn, n, live }: { turn: Turn; n: number; live: boolean })
           <div className="ref-skel"><i /><i style={{ width: "70%" }} /></div>
         </>
       ) : turn.sources.length > 0 ? (
-        turn.sources.map((s, i) => <RefCard key={`${s.paper_id}-${i}`} s={s} n={i + 1} />)
+        turn.sources.map((s) => <RefCard key={s.ref} s={s} turnId={turn.id} />)
       ) : (
         <p className="ref-none">
-          {turn.error ? "No passages, the question didn’t complete." : "No passages were returned for this answer."}
+          {turn.error
+            ? "No passages, the question didn’t complete."
+            : "No passages cited. This answer didn’t need the papers."}
         </p>
       )}
     </>
@@ -175,14 +207,8 @@ function CopyButton({ text }: { text: string }) {
 /* ── main ────────────────────────────────────────────────────────────── */
 
 export default function AskPanel({ papers, initialFocusId, onBack }: Props) {
-  const [excluded, setExcluded] = useState<Set<string>>(() => {
-    if (!initialFocusId) return new Set<string>();
-    return new Set(
-      papers
-        .filter((p) => p.status === "done" && p.paper_id !== initialFocusId)
-        .map((p) => p.paper_id),
-    );
-  });
+  // One paper, or null for library mode (help finding papers).
+  const [selected, setSelected] = useState<string | null>(initialFocusId ?? null);
   const [question, setQuestion] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [busy, setBusy] = useState(false);
@@ -192,17 +218,14 @@ export default function AskPanel({ papers, initialFocusId, onBack }: Props) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const donePapers = papers.filter((p) => p.status === "done");
-  const selectedIds = donePapers.map((p) => p.paper_id).filter((id) => !excluded.has(id));
-  const canAsk = selectedIds.length > 0 && !busy;
-  const allOn = donePapers.length > 0 && selectedIds.length === donePapers.length;
+  const selectedPaper = donePapers.find((p) => p.paper_id === selected) ?? null;
+  const paperMode = selectedPaper !== null;
+  const canAsk = !busy;
 
-  function toggle(id: string) {
-    setExcluded((prev) => {
-      const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
-      return next;
-    });
-  }
+  // A paper removed or not ready any more falls back to library mode.
+  useEffect(() => {
+    if (selected && !selectedPaper) setSelected(null);
+  }, [selected, selectedPaper]);
 
   useEffect(() => {
     const c = new AbortController();
@@ -245,7 +268,7 @@ export default function AskPanel({ papers, initialFocusId, onBack }: Props) {
     const id = newId();
     setTurns((prev) => [
       ...prev,
-      { id, question: q, steps: [], answer: null, sources: [], model: null, error: null },
+      { id, question: q, paperId: selectedPaper?.paper_id ?? null, steps: [], answer: null, sources: [], model: null, error: null },
     ]);
     if (override === undefined) {
       setQuestion("");
@@ -262,7 +285,7 @@ export default function AskPanel({ papers, initialFocusId, onBack }: Props) {
     try {
       await streamAskQuestion(
         q,
-        selectedIds,
+        selectedPaper?.paper_id ?? null,
         (token) => patchTurn(id, (t) => ({ ...t, answer: (t.answer ?? "") + token })),
         (sources, model) => patchTurn(id, (t) => ({ ...t, sources, model })),
         (message) => patchTurn(id, (t) => ({ ...t, error: message })),
@@ -289,14 +312,9 @@ export default function AskPanel({ papers, initialFocusId, onBack }: Props) {
     void handleSend();
   }
 
-  const placeholder =
-    donePapers.length === 0
-      ? "Waiting for a paper to finish indexing"
-      : selectedIds.length === 0
-        ? "Select at least one paper above"
-        : selectedIds.length === 1
-          ? `Ask about ${donePapers.find((p) => p.paper_id === selectedIds[0])?.paper_title ?? "this paper"}`
-          : `Ask across ${selectedIds.length} papers`;
+  const placeholder = selectedPaper
+    ? `Ask about ${selectedPaper.paper_title}`
+    : "Describe your topic and Scholar will point you to papers in this library";
 
   const lastId = turns[turns.length - 1]?.id;
 
@@ -318,38 +336,37 @@ export default function AskPanel({ papers, initialFocusId, onBack }: Props) {
           </span>
         </div>
 
-        <div className="mod mod-papers" role="group" aria-label="Papers to search">
-          <span className="mod-label">papers</span>
+        <div className="mod mod-papers" role="radiogroup" aria-label="What to ask">
+          <span className="mod-label">ask</span>
           <div className="chips">
-            {donePapers.length > 1 && (
-              <button
-                type="button"
-                className={`chip${allOn ? " on" : ""}`}
-                onClick={() =>
-                  setExcluded(allOn ? new Set(donePapers.map((p) => p.paper_id)) : new Set())
-                }
-                aria-pressed={allOn}
-              >
-                <span>all {donePapers.length}</span>
-              </button>
-            )}
-            {papers.length === 0 && <span className="dim">none yet</span>}
+            <button
+              type="button"
+              role="radio"
+              className={`chip${!paperMode ? " on" : ""}`}
+              aria-checked={!paperMode}
+              title="Find papers in this library related to your topic"
+              onClick={() => setSelected(null)}
+            >
+              {!paperMode && <Tick />}
+              <span>library</span>
+            </button>
             {papers.map((p) => {
               const isDone = p.status === "done";
-              const on = isDone && !excluded.has(p.paper_id);
+              const on = isDone && p.paper_id === selected;
               return (
                 <button
                   key={p.paper_id}
                   type="button"
+                  role="radio"
                   className={`chip${on ? " on" : ""}`}
                   disabled={!isDone}
-                  aria-pressed={on}
+                  aria-checked={on}
                   title={
                     isDone
                       ? `${p.paper_title}${p.paper_authors ? `\n${p.paper_authors}` : ""}`
                       : `${p.paper_title} (${STATUS_LABEL[p.status] ?? p.status})`
                   }
-                  onClick={() => toggle(p.paper_id)}
+                  onClick={() => setSelected(p.paper_id)}
                 >
                   {on && <Tick />}
                   <span>{p.paper_title}</span>
@@ -387,7 +404,7 @@ export default function AskPanel({ papers, initialFocusId, onBack }: Props) {
         </div>
         <div className="col-head conv">
           <span><span className="addr">0x02</span>conversation</span>
-          <span>{selectedIds.length} of {donePapers.length} papers</span>
+          <span>{selectedPaper ? "one paper" : `library, ${donePapers.length} paper${donePapers.length === 1 ? "" : "s"}`}</span>
         </div>
       </div>
 
@@ -407,20 +424,24 @@ export default function AskPanel({ papers, initialFocusId, onBack }: Props) {
                       <path d="M19 10h14M19 15h14M19 20h9" stroke="currentColor" />
                       <path d="M19 25h12" stroke="#e3b341" strokeWidth="3" opacity=".6" />
                     </svg>
-                    The passages each answer is based on appear here, level
-                    with the answer they support.
+                    The passages an answer cites appear here, numbered to
+                    match the answer. Click a number to jump to its passage.
                   </div>
                 </div>
                 <div className="cell cell-conv">
                   <div className="chat-empty">
                     <h2>
-                      {selectedIds.length === 1
+                      {paperMode
                         ? "What would you like to know about this paper?"
-                        : "What would you like to know?"}
+                        : "What are you working on?"}
                     </h2>
-                    <p>Answers come only from the papers selected above. Try one of these to start.</p>
+                    <p>
+                      {paperMode
+                        ? "Answers come only from this paper, with every claim numbered. Pick another paper above, or try one of these."
+                        : "Scholar points you to papers in this library and says why each fits. It never searches the web. Pick a paper above to ask about it directly."}
+                    </p>
                     <div className="suggestions">
-                      {suggestionsFor(selectedIds.length).map((s, i) => (
+                      {suggestionsFor(paperMode).map((s, i) => (
                         <button
                           key={s.q}
                           type="button"
@@ -442,6 +463,27 @@ export default function AskPanel({ papers, initialFocusId, onBack }: Props) {
                 const live = busy && turn.id === lastId;
                 const searching = live && turn.answer === null && !turn.error;
                 const n = idx + 1;
+                const nums = citeNumbers(turn, live);
+                const cite = (labels: string[], key: string): ReactNode => {
+                  const shown = labels.map((l) => nums.get(l)).filter((x): x is number => x !== undefined);
+                  if (shown.length === 0) return null; // label the server didn't recognise
+                  return (
+                    <sup key={key} className="cite">
+                      {shown.map((num, j) => (
+                        <button
+                          key={j}
+                          type="button"
+                          className="cite-n"
+                          disabled={live}
+                          onClick={() => jumpToRef(turn.id, num)}
+                          aria-label={`Reference ${num}`}
+                        >
+                          {num}
+                        </button>
+                      ))}
+                    </sup>
+                  );
+                };
                 const hover = {
                   onMouseEnter: () => setLinked(turn.id),
                   onMouseLeave: () => setLinked((cur) => (cur === turn.id ? null : cur)),
@@ -493,19 +535,19 @@ export default function AskPanel({ papers, initialFocusId, onBack }: Props) {
                           turn.answer !== null && (
                             <>
                               <div className={`answer${live ? " streaming" : ""}`}>
-                                <Markdown text={turn.answer} />
+                                <Markdown text={turn.answer} cite={cite} />
                               </div>
                               {!live && turn.sources.length > 0 && (
                                 <div className="inline-refs">
-                                  {turn.sources.map((s, i) => (
-                                    <RefCard key={`${s.paper_id}-${i}`} s={s} n={i + 1} />
+                                  {turn.sources.map((s) => (
+                                    <RefCard key={s.ref} s={s} turnId={turn.id} />
                                   ))}
                                 </div>
                               )}
                               {!live && (
                                 <div className="turn-meta">
                                   <span>
-                                    {turn.model ? `answered by ${turn.model}` : "reused from an earlier answer"}
+                                    {turn.model && turn.model !== "cache" ? `answered by ${turn.model}` : "reused from an earlier answer"}
                                     {turn.sources.length > 0 &&
                                       `, ${turn.sources.length} passage${turn.sources.length === 1 ? "" : "s"}`}
                                   </span>
@@ -539,7 +581,6 @@ export default function AskPanel({ papers, initialFocusId, onBack }: Props) {
               }}
               onKeyDown={onKey}
               placeholder={placeholder}
-              disabled={selectedIds.length === 0 && !busy}
               aria-label="Your question"
             />
             <button

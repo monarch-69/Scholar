@@ -19,6 +19,8 @@ export interface Paper {
   status: IndexStatus;
   chunks?: number;
   error?: string;
+  /** True when the signed-in user uploaded it (or is an admin). */
+  can_remove?: boolean;
   /** Epoch ms when the server accepted the upload; used to stop polling. */
   submitted_at: number;
 }
@@ -37,12 +39,33 @@ export interface IndexStatusResponse {
   error?: string | null;
 }
 
-/** One retrieved passage backing an answer. */
+/** One passage the answer cited. `ref` is the label the model wrote
+ *  (e.g. "P3"); `n` is the number shown to the reader. */
 export interface Source {
+  ref: string;
+  n: number;
   paper_id: string;
   paper_name: string;
   excerpt: string;
-  section?: string;
+  section?: string | null;
+  page?: number | null;
+}
+
+/** One hit from semantic search. */
+export interface SearchHit {
+  paper_id: string;
+  paper_name: string;
+  section?: string | null;
+  page?: number | null;
+  excerpt: string;
+  /** Cosine similarity, 0 to 1. */
+  score: number;
+}
+
+/** The signed-in person. */
+export interface User {
+  username: string;
+  email: string;
 }
 
 /** Body from GET /research/models. */
@@ -61,6 +84,8 @@ export interface Step {
 export interface Turn {
   id: string;
   question: string;
+  /** The paper asked about, or null for "find papers in the library". */
+  paperId: string | null;
   steps: Step[];   // multi-hop reasoning steps, shown before the answer
   answer: string | null; // null while the request is in flight
   sources: Source[];

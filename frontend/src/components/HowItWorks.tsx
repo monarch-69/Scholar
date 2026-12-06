@@ -26,8 +26,8 @@ const STEPS = [
     body: "The PDF is accepted at once and indexed in the background, so you can keep adding papers while earlier ones are processed.",
   },
   {
-    title: "Split into passages",
-    body: "The text is read in order and cut into overlapping passages, so no sentence loses the context around it.",
+    title: "Split by section",
+    body: "The text is split at the paper's own headings, such as Abstract, Method and Results, then into passages that never cross a section. The reference list is left out.",
   },
   {
     title: "Keep the title page whole",
@@ -36,7 +36,7 @@ const STEPS = [
   },
   {
     title: "Answer with sources",
-    body: "Scholar searches the passages, answers only from what it finds, and shows each passage next to the answer it supports.",
+    body: "Scholar reads the sections it needs, answers only from them, and numbers each claim with the passage it came from. A greeting gets no passages.",
   },
 ];
 
@@ -471,10 +471,10 @@ export default function HowItWorks() {
             <p>
               <span className="hl">
                 Scholar is a question-answering tool for research papers. It
-                indexes each PDF into passages, keeps the title page intact,
-                and answers questions using only those passages. Every answer is
-                shown with the passages it relies on, so it can be checked
-                against the paper.
+                indexes each PDF section by section, keeps the title page
+                intact, and answers questions about one paper using only its
+                passages. Every claim is numbered with the passage it relies
+                on, so it can be checked against the paper.
               </span>
             </p>
           </div>

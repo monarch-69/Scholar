@@ -4,8 +4,10 @@ import type {
   IndexStatusResponse,
   Paper,
   ModelInfo,
+  SearchHit,
   Source,
   Step,
+  User,
 } from "./types";
 
 const API_BASE: string =
@@ -26,9 +28,29 @@ const ROUTES = {
   /** GET. { primary, fallback } model names used to answer questions. */
   models: `${API_BASE}/research/models`,
 
-  /** POST, JSON { question, paper_ids }. */
+  /** POST, JSON { question, paper_id? }. No paper_id = library mode. */
   ask: `${API_BASE}/research/ask`,
+
+  /** POST, JSON { query, paper_id?, k? }. Passages only, no AI model. */
+  search: `${API_BASE}/research/search`,
+
+  /** DELETE. Uploader (or admin) only. */
+  paper: (paperId: string) => `${API_BASE}/research/${encodeURIComponent(paperId)}`,
+
+  signup: `${API_BASE}/auth/signup`,
+  login: `${API_BASE}/auth/login`,
+  logout: `${API_BASE}/auth/logout`,
+  me: `${API_BASE}/auth/me`,
 } as const;
+
+/** The session is an HttpOnly cookie: every request must send it. */
+const WITH_COOKIE: RequestInit = { credentials: "include" };
+
+/** Called when any request comes back 401, so the app can show sign-in. */
+let onUnauthorized: (() => void) | null = null;
+export function setUnauthorizedHandler(fn: (() => void) | null): void {
+  onUnauthorized = fn;
+}
 
 export const MAX_BYTES = 10 * 1024 * 1024;
 
@@ -70,6 +92,7 @@ function describeError(body: unknown, status: number): string {
 }
 
 async function readError(res: Response): Promise<ApiError> {
+  if (res.status === 401) onUnauthorized?.();
   try {
     return new ApiError(describeError(await res.json(), res.status), res.status);
   } catch {
@@ -104,6 +127,7 @@ export function indexPaper(
 
     const xhr = new XMLHttpRequest();
     xhr.open("POST", ROUTES.index);
+    xhr.withCredentials = true;
 
     const onAbort = () => xhr.abort();
     signal?.addEventListener("abort", onAbort, { once: true });
@@ -139,6 +163,7 @@ export function indexPaper(
         return;
       }
 
+      if (xhr.status === 401) onUnauthorized?.();
       reject(new ApiError(describeError(body, xhr.status), xhr.status));
     });
 
@@ -162,7 +187,7 @@ export async function getIndexStatus(
   paperId: string,
   signal?: AbortSignal,
 ): Promise<IndexStatusResponse> {
-  const res = await fetch(ROUTES.status(paperId), { signal });
+  const res = await fetch(ROUTES.status(paperId), { ...WITH_COOKIE, signal });
   if (!res.ok) throw await readError(res);
   return res.json() as Promise<IndexStatusResponse>;
 }
@@ -175,6 +200,8 @@ interface ServerPaper {
   paper_summary?: string | null;
   status: Paper["status"];
   chunks?: number | null;
+  error?: string | null;
+  can_remove?: boolean;
 }
 
 /**
@@ -182,7 +209,7 @@ interface ServerPaper {
  * Called once on page load so the library is filled on first visit.
  */
 export async function getAllPapers(signal?: AbortSignal): Promise<Paper[]> {
-  const res = await fetch(ROUTES.papers, { signal });
+  const res = await fetch(ROUTES.papers, { ...WITH_COOKIE, signal });
   if (!res.ok) throw await readError(res);
   const list = (await res.json()) as ServerPaper[];
   return list.map((p) => ({
@@ -192,7 +219,8 @@ export async function getAllPapers(signal?: AbortSignal): Promise<Paper[]> {
     paper_summary: p.paper_summary ?? undefined,
     status: p.status,
     chunks: p.chunks ?? undefined,
-    error: undefined,
+    error: p.error ?? undefined,
+    can_remove: p.can_remove ?? false,
     // The server marks papers orphaned by a restart as failed on startup, so
     // a paper still processing here really is in progress. Give it the full
     // polling window from now (0 used to fail it on the first poll).
@@ -214,7 +242,7 @@ export async function getAllPapers(signal?: AbortSignal): Promise<Paper[]> {
  */
 export async function streamAskQuestion(
   question: string,
-  paperIds: string[],
+  paperId: string | null,
   onToken: (text: string) => void,
   onDone: (sources: Source[], model: string | null) => void,
   onError: (message: string) => void,
@@ -222,9 +250,10 @@ export async function streamAskQuestion(
   signal?: AbortSignal,
 ): Promise<void> {
   const res = await fetch(ROUTES.ask, {
+    ...WITH_COOKIE,
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ question, paper_ids: paperIds }),
+    body: JSON.stringify(paperId ? { question, paper_id: paperId } : { question }),
     signal,
   });
   if (!res.ok) throw await readError(res);
@@ -277,9 +306,74 @@ export async function streamAskQuestion(
 }
 
 export async function getModels(signal?: AbortSignal): Promise<ModelInfo> {
-  const res = await fetch(ROUTES.models, { signal });
+  const res = await fetch(ROUTES.models, { ...WITH_COOKIE, signal });
   if (!res.ok) throw await readError(res);
   return (await res.json()) as ModelInfo;
+}
+
+/** Semantic search over the library, or within one paper. */
+export async function searchPassages(
+  query: string,
+  paperId: string | null,
+  k = 8,
+  signal?: AbortSignal,
+): Promise<SearchHit[]> {
+  const res = await fetch(ROUTES.search, {
+    ...WITH_COOKIE,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(paperId ? { query, paper_id: paperId, k } : { query, k }),
+    signal,
+  });
+  if (!res.ok) throw await readError(res);
+  return ((await res.json()) as { results: SearchHit[] }).results;
+}
+
+export async function removePaper(paperId: string): Promise<void> {
+  const res = await fetch(ROUTES.paper(paperId), { ...WITH_COOKIE, method: "DELETE" });
+  if (!res.ok && res.status !== 404) throw await readError(res);
+}
+
+/* ── accounts ───────────────────────────────────────────────────────────── */
+
+async function postAuth(url: string, body: object): Promise<User> {
+  const res = await fetch(url, {
+    ...WITH_COOKIE,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    // A failed sign-in is a 401 too, but it is not an expired session,
+    // so this doesn't go through readError's sign-out handler.
+    let payload: unknown = null;
+    try {
+      payload = await res.json();
+    } catch {
+      payload = null;
+    }
+    throw new ApiError(describeError(payload, res.status), res.status);
+  }
+  return ((await res.json()) as { user: User }).user;
+}
+
+export function signUp(username: string, email: string, password: string): Promise<User> {
+  return postAuth(ROUTES.signup, { username, email, password });
+}
+
+export function signIn(identifier: string, password: string): Promise<User> {
+  return postAuth(ROUTES.login, { identifier, password });
+}
+
+export async function signOut(): Promise<void> {
+  await fetch(ROUTES.logout, { ...WITH_COOKIE, method: "POST" }).catch(() => {});
+}
+
+/** The signed-in user, or null. */
+export async function getMe(signal?: AbortSignal): Promise<User | null> {
+  const res = await fetch(ROUTES.me, { ...WITH_COOKIE, signal });
+  if (!res.ok) throw await readError(res);
+  return ((await res.json()) as { user: User | null }).user;
 }
 
 export function humanSize(bytes: number): string {

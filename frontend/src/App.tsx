@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
 import AskPanel from "./components/AskPanel";
+import AuthCard from "./components/AuthCard";
 import BrandMark from "./components/BrandMark";
+import EvalResults from "./components/EvalResults";
 import FeedbackDialog from "./components/FeedbackDialog";
 import HeroDemo from "./components/HeroDemo";
 import HowItWorks from "./components/HowItWorks";
 import IndexForm from "./components/IndexForm";
 import Library from "./components/Library";
-import { getAllPapers } from "./api";
+import SearchPanel from "./components/SearchPanel";
+import { getAllPapers, getMe, removePaper, setUnauthorizedHandler, signOut } from "./api";
 import { useIndexPolling } from "./hooks/useIndexPolling";
 import type { PaperPatch } from "./hooks/useIndexPolling";
-import type { Paper } from "./types";
+import type { Paper, User } from "./types";
 import "./styles.css";
 
 type View = "home" | "ask";
@@ -28,6 +31,9 @@ export default function App() {
   const [askFocusId, setAskFocusId] = useState<string | undefined>();
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [navSplit, setNavSplit] = useState(false);
+  // undefined while checking the session cookie, null when signed out.
+  const [user, setUser] = useState<User | null | undefined>(undefined);
+  const [authReason, setAuthReason] = useState<string | undefined>();
 
   // The nav arrives as one bar and comes apart into three modules.
   useEffect(() => {
@@ -58,16 +64,35 @@ export default function App() {
     });
   }, []);
 
-  // Load papers already on the server so the library is filled on first visit.
+  // Who is signed in? The session is an HttpOnly cookie, so ask the server.
   useEffect(() => {
     const controller = new AbortController();
-    getAllPapers(controller.signal)
-      .then((serverPapers) => {
-        if (serverPapers.length > 0) setPapers(serverPapers);
-      })
-      .catch(() => {}); // server may be unavailable; the empty state covers it
+    getMe(controller.signal)
+      .then(setUser)
+      .catch(() => setUser(null)); // server unavailable: show sign-in
     return () => controller.abort();
   }, []);
+
+  // Any 401 means the session ended: drop to the sign-in card.
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      setUser(null);
+      setPapers([]);
+      setView("home");
+      setAuthReason("Your session ended. Sign in again to continue.");
+    });
+    return () => setUnauthorizedHandler(null);
+  }, []);
+
+  // Load the library once signed in.
+  useEffect(() => {
+    if (!user) return;
+    const controller = new AbortController();
+    getAllPapers(controller.signal)
+      .then(setPapers)
+      .catch(() => {}); // server may be unavailable; the empty state covers it
+    return () => controller.abort();
+  }, [user]);
 
   useIndexPolling(papers, updatePaper);
 
@@ -75,11 +100,29 @@ export default function App() {
     setPapers((prev) => [paper, ...prev]);
   }
 
-  function onDismiss(paperId: string) {
+  async function onRemove(paperId: string) {
+    await removePaper(paperId);
     setPapers((prev) => prev.filter((p) => p.paper_id !== paperId));
   }
 
+  function onSignedIn(u: User) {
+    setAuthReason(undefined);
+    setUser(u);
+  }
+
+  async function onSignOut() {
+    await signOut();
+    setUser(null);
+    setPapers([]);
+    setView("home");
+  }
+
   function openAsk(paperId?: string) {
+    if (!user) {
+      setAuthReason("Sign in to ask questions.");
+      document.getElementById("library")?.scrollIntoView({ behavior: "smooth" });
+      return;
+    }
     setAskFocusId(paperId);
     setView("ask");
     window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
@@ -110,18 +153,32 @@ export default function App() {
             </div>
             <nav className="nav-mod nav-mod-links nav-links" aria-label="Main">
               <a href="#library">~/library</a>
+              {user && <a href="#search">~/search</a>}
               <a href="#how">~/how-it-works</a>
+              <a href="#evaluation">~/evaluation</a>
             </nav>
             <div className="nav-mod nav-mod-cta">
-              <button
-                className="btn btn-primary btn-sm"
-                type="button"
-                onClick={() => openAsk()}
-                disabled={ready === 0}
-                title={ready === 0 ? "Add a paper first" : undefined}
-              >
-                Ask your papers
-              </button>
+              {user ? (
+                <>
+                  <span className="nav-user" title={user.email}>{user.username}</span>
+                  <button className="btn-text nav-signout" type="button" onClick={() => void onSignOut()}>
+                    sign out
+                  </button>
+                  <button
+                    className="btn btn-primary btn-sm"
+                    type="button"
+                    onClick={() => openAsk()}
+                    disabled={ready === 0}
+                    title={ready === 0 ? "Add a paper first" : undefined}
+                  >
+                    Ask your papers
+                  </button>
+                </>
+              ) : (
+                <a className="btn btn-primary btn-sm" href="#library">
+                  Sign in
+                </a>
+              )}
             </div>
           </div>
         </div>
@@ -137,12 +194,16 @@ export default function App() {
                 <span>Check every answer.</span>
               </h1>
               <p className="hero-lede">
-                Upload research papers as PDFs and ask about them in plain
-                language. Scholar answers only from your papers and shows the
-                passage each answer came from.
+                Upload research papers as PDFs and ask about one in plain
+                language. Scholar answers only from that paper and numbers
+                every claim with the passage it came from.
               </p>
               <div className="hero-actions">
-                {ready > 0 ? (
+                {!user ? (
+                  <a className="btn btn-primary" href="#library">
+                    Sign in to start
+                  </a>
+                ) : ready > 0 ? (
                   <>
                     <button className="btn btn-primary" type="button" onClick={() => openAsk()}>
                       Ask your papers
@@ -171,23 +232,49 @@ export default function App() {
           <span className="watermark" aria-hidden="true">0x01</span>
           <div className="wrap">
             <SectionTitle addr="0x01">library</SectionTitle>
-            <div className="library-grid">
-              <IndexForm onAccepted={onAccepted} />
-              <Library
-                papers={papers}
-                onDismiss={onDismiss}
-                onAskAll={() => openAsk()}
-                onAskPaper={(id) => openAsk(id)}
-              />
-            </div>
+            {user === undefined ? (
+              <p className="dim">Checking your session…</p>
+            ) : user === null ? (
+              <div className="auth-wrap">
+                <AuthCard onSignedIn={onSignedIn} reason={authReason} />
+              </div>
+            ) : (
+              <div className="library-grid">
+                <IndexForm onAccepted={onAccepted} />
+                <Library
+                  papers={papers}
+                  onRemove={onRemove}
+                  onAskLibrary={() => openAsk()}
+                  onAskPaper={(id) => openAsk(id)}
+                />
+              </div>
+            )}
           </div>
         </section>
 
+        {user && (
+          <section className="section" id="search">
+            <span className="watermark" aria-hidden="true">0x02</span>
+            <div className="wrap">
+              <SectionTitle addr="0x02">semantic search</SectionTitle>
+              <SearchPanel papers={papers} onAskPaper={(id) => openAsk(id)} />
+            </div>
+          </section>
+        )}
+
         <section className="section" id="how">
-          <span className="watermark" aria-hidden="true">0x02</span>
+          <span className="watermark" aria-hidden="true">0x03</span>
           <div className="wrap">
-            <SectionTitle addr="0x02">how it works</SectionTitle>
+            <SectionTitle addr="0x03">how it works</SectionTitle>
             <HowItWorks />
+          </div>
+        </section>
+
+        <section className="section" id="evaluation">
+          <span className="watermark" aria-hidden="true">0x04</span>
+          <div className="wrap">
+            <SectionTitle addr="0x04">evaluation</SectionTitle>
+            <EvalResults />
           </div>
         </section>
       </main>

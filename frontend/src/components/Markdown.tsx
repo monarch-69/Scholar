@@ -10,21 +10,33 @@ import type { ReactNode } from "react";
  */
 
 const INLINE = /(\*\*[^*\n]+\*\*|`[^`\n]+`|\*[^*\n]+\*|_[^_\n]+_)/g;
+/** Citation markers the agent writes, e.g. [P2] or [P1, P3]. */
+const CITE = /(\[P\d+(?:\s*[,;]\s*P\d+)*\])/g;
 
-function inline(text: string, keyBase: string): ReactNode[] {
-  return text.split(INLINE).map((part, i) => {
+/** Renders one citation marker; given the labels inside it, e.g. ["P1","P3"]. */
+export type CiteRenderer = (labels: string[], key: string) => ReactNode;
+
+function withCites(text: string, keyBase: string, cite?: CiteRenderer): ReactNode[] {
+  if (!cite) return [text];
+  return text.split(CITE).map((part, i) =>
+    i % 2 === 1 ? cite(part.match(/P\d+/g) ?? [], `${keyBase}-c${i}`) : part,
+  );
+}
+
+function inline(text: string, keyBase: string, cite?: CiteRenderer): ReactNode[] {
+  return text.split(INLINE).flatMap((part, i): ReactNode[] => {
     const key = `${keyBase}-${i}`;
     if (part.startsWith("**") && part.endsWith("**") && part.length > 4)
-      return <strong key={key}>{part.slice(2, -2)}</strong>;
+      return [<strong key={key}>{withCites(part.slice(2, -2), key, cite)}</strong>];
     if (part.startsWith("`") && part.endsWith("`") && part.length > 2)
-      return <code key={key}>{part.slice(1, -1)}</code>;
+      return [<code key={key}>{part.slice(1, -1)}</code>];
     if (
       ((part.startsWith("*") && part.endsWith("*")) ||
         (part.startsWith("_") && part.endsWith("_"))) &&
       part.length > 2
     )
-      return <em key={key}>{part.slice(1, -1)}</em>;
-    return part;
+      return [<em key={key}>{part.slice(1, -1)}</em>];
+    return withCites(part, key, cite);
   });
 }
 
@@ -74,16 +86,16 @@ function parse(src: string): Block[] {
   return blocks;
 }
 
-export default function Markdown({ text }: { text: string }) {
+export default function Markdown({ text, cite }: { text: string; cite?: CiteRenderer }) {
   return (
     <>
       {parse(text).map((b, i) => {
         const k = String(i);
-        if (b.kind === "h") return <h3 key={k}>{inline(b.text, k)}</h3>;
+        if (b.kind === "h") return <h3 key={k}>{inline(b.text, k, cite)}</h3>;
         if (b.kind === "p")
-          return <p key={k}>{inline(b.lines.join(" "), k)}</p>;
+          return <p key={k}>{inline(b.lines.join(" "), k, cite)}</p>;
         const items = b.items.map((it, j) => (
-          <li key={j}>{inline(it, `${k}-${j}`)}</li>
+          <li key={j}>{inline(it, `${k}-${j}`, cite)}</li>
         ));
         return b.kind === "ul" ? <ul key={k}>{items}</ul> : <ol key={k}>{items}</ol>;
       })}
