@@ -94,7 +94,7 @@ button { cursor: pointer; }
 /* Starts as one bar, then comes apart sideways into three modules,
    like polybar. Nothing moves up or down. */
 .nav-inner {
-  position: relative; pointer-events: none;
+  position: relative; pointer-events: none; margin-top: 15px;
   display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
   height: 56px;
 }
