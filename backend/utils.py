@@ -1,13 +1,20 @@
-from dataclasses import dataclass
-from typing import Annotated, List, Tuple
-from fastapi import FastAPI, Request
-from psycopg_pool import AsyncConnectionPool
-from pydantic import BaseModel, Field, StringConstraints
+"""Settings, request bodies, in-memory caches and the indexing job."""
+from __future__ import annotations
+
 import asyncio
 import logging
-import numpy as np
 import os
+import time
+from dataclasses import dataclass
+from typing import Annotated
 
+import numpy as np
+from fastapi import FastAPI
+from psycopg_pool import AsyncConnectionPool
+from pydantic import BaseModel, Field, StringConstraints
+
+from agent import PaperInfo
+from sections import IndexingError
 from vector_store import build_index, delete_paper
 
 logger = logging.getLogger(__name__)
@@ -20,14 +27,25 @@ class Config(BaseModel):
     postgres_conn_string: str
 
 
-# Bounds keep one request from costing unbounded embedding/LLM work.
+def load_config() -> Config:
+    return Config(
+        chroma_collection_name=os.getenv("CHROMA_COLLECTION_NAME") or "research_papers",
+        chroma_persistant_dir=os.getenv("CHROMA_PERSISTANT_DIR") or "rag-store/chroma",
+        upload_file_limit=int(os.getenv("UPLOAD_FILE_LIMIT") or 10),
+        postgres_conn_string=os.getenv("POSTGRES_CONNECTION_STRING") or "",
+    )
+
+
+# Request bodies. The length limits keep one request from costing an
+# unbounded amount of embedding or model work.
+
 PaperId = Annotated[str, StringConstraints(min_length=1, max_length=64)]
 Question = Annotated[str, StringConstraints(min_length=1, max_length=2000)]
 
 
 class AskRequest(BaseModel):
     question: Question
-    # One paper to answer from, or None to get help finding papers in the library.
+    # The paper to answer from. None means "help me find papers in the library".
     paper_id: PaperId | None = None
 
 
@@ -37,146 +55,130 @@ class SearchRequest(BaseModel):
     k: Annotated[int, Field(ge=1, le=20)] = 8
 
 
+# Semantic cache
+
 # Cache scope for questions asked without a selected paper.
 LIBRARY_SCOPE = frozenset({"__library__"})
 
 
-# Tables for accounts and sessions, plus columns added to paper_store over
-# time. Every statement is idempotent, so this runs safely on each start.
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS paper_store (
-    paper_id             UUID PRIMARY KEY,
-    paper_title          TEXT,
-    paper_summary        TEXT,
-    paper_authors        TEXT[],
-    paper_size           NUMERIC,
-    paper_chunks_created INTEGER,
-    indexed              BOOLEAN DEFAULT FALSE,
-    status               TEXT,
-    error                TEXT
-);
-ALTER TABLE paper_store ADD COLUMN IF NOT EXISTS error TEXT;
-ALTER TABLE paper_store ADD COLUMN IF NOT EXISTS uploaded_by UUID;
-ALTER TABLE paper_store ADD COLUMN IF NOT EXISTS content_sha256 TEXT;
-CREATE INDEX IF NOT EXISTS paper_store_sha256 ON paper_store (content_sha256);
-
-CREATE TABLE IF NOT EXISTS app_users (
-    user_id        UUID PRIMARY KEY,
-    username       TEXT NOT NULL,
-    email          TEXT NOT NULL,
-    password_hash  TEXT NOT NULL,
-    created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
-    failed_logins  INTEGER NOT NULL DEFAULT 0,
-    locked_until   TIMESTAMPTZ
-);
-CREATE UNIQUE INDEX IF NOT EXISTS app_users_username_lower ON app_users (lower(username));
-CREATE UNIQUE INDEX IF NOT EXISTS app_users_email_lower ON app_users (lower(email));
-
-CREATE TABLE IF NOT EXISTS app_sessions (
-    token_hash  TEXT PRIMARY KEY,
-    user_id     UUID NOT NULL REFERENCES app_users(user_id) ON DELETE CASCADE,
-    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
-    expires_at  TIMESTAMPTZ NOT NULL,
-    last_seen   TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS app_sessions_user ON app_sessions (user_id);
-"""
-
-
-# ── Semantic cache ─────────────────────────────────────────────────────────────
-
-@dataclass
+@dataclass(slots=True)
 class _CacheEntry:
-    embedding: list
-    paper_ids: frozenset
+    vector: np.ndarray          # unit length, so a dot product is the cosine
+    scope: frozenset
     answer: str
     sources: list
 
 
 class SemanticCache:
-    """In-memory semantic cache keyed on (question embedding, scope).
+    """Reuses an answer when a new question is nearly the same as an earlier
+    one in the same scope (one paper, or the whole library).
 
-    The scope is one paper id, or the whole library. Questions with cosine
-    similarity >= threshold against a cached question in the same scope
-    return the stored answer without touching the agent, tools, or LLM.
-    The library is shared by every user, so cached answers hold nothing
-    private.
+    The library is shared by everyone, so cached answers hold nothing private.
     """
 
     def __init__(self, embedding_model, threshold: float = 0.92, max_entries: int = 500):
         self._model = embedding_model
         self._threshold = threshold
         self._max_entries = max_entries
-        self._entries: List[_CacheEntry] = []
+        self._entries: list[_CacheEntry] = []
 
-    def _cosine(self, a: list, b: list) -> float:
-        va = np.array(a, dtype=np.float32)
-        vb = np.array(b, dtype=np.float32)
-        denom = float(np.linalg.norm(va) * np.linalg.norm(vb))
-        return float(np.dot(va, vb) / denom) if denom else 0.0
+    @staticmethod
+    def _unit(embedding: list[float]) -> np.ndarray:
+        v = np.asarray(embedding, dtype=np.float32)
+        norm = float(np.linalg.norm(v))
+        return v / norm if norm else v
 
-    def lookup(self, question: str, paper_ids: frozenset) -> Tuple:
-        """Return (answer, sources, embedding).
-
-        On a hit: answer and sources are the cached values.
-        On a miss: answer and sources are None; embedding is always returned
-        so the caller can pass it to store() without re-embedding.
-        """
-        emb = self._model.embed_query(question)
-        for entry in self._entries:
-            if entry.paper_ids != paper_ids:
+    def lookup(self, question: str, scope: frozenset) -> tuple[str | None, list | None, np.ndarray]:
+        """(answer, sources, vector). On a miss the first two are None; the
+        vector comes back either way so store() needn't embed again."""
+        vector = self._unit(self._model.embed_query(question))
+        entries = self._entries         # one snapshot; store() rebinds the list
+        best, best_sim = None, self._threshold
+        for entry in entries:
+            if entry.scope != scope:
                 continue
-            sim = self._cosine(emb, entry.embedding)
-            if sim >= self._threshold:
-                logger.info("Semantic cache HIT (%.3f)", sim)
-                return entry.answer, entry.sources, emb
-        return None, None, emb
+            sim = float(entry.vector @ vector)
+            if sim >= best_sim:
+                best, best_sim = entry, sim
+        if best is not None:
+            logger.info("Semantic cache hit (%.3f)", best_sim)
+            return best.answer, best.sources, vector
+        return None, None, vector
 
-    def invalidate(self, paper_ids: frozenset) -> None:
+    def invalidate(self, scope: frozenset) -> None:
         """Forget answers for one scope, e.g. when the library changes."""
-        self._entries = [e for e in self._entries if e.paper_ids != paper_ids]
+        self._entries = [e for e in self._entries if e.scope != scope]
 
-    def store(self, embedding: list, paper_ids: frozenset, answer: str, sources: list) -> None:
-        self._entries.append(_CacheEntry(
-            embedding=embedding,
-            paper_ids=paper_ids,
-            answer=answer,
-            sources=sources,
-        ))
-        # Bounded so memory can't grow forever. Rebinding (rather than
-        # deleting in place) keeps a lookup iterating in another thread safe.
-        if len(self._entries) > self._max_entries:
-            self._entries = self._entries[-self._max_entries:]
+    def store(self, vector: np.ndarray, scope: frozenset, answer: str, sources: list) -> None:
+        # Rebuilt rather than changed in place, so a lookup running in another
+        # thread always sees a complete list.
+        entries = [*self._entries, _CacheEntry(vector, scope, answer, sources)]
+        self._entries = entries[-self._max_entries:]
 
 
-# ── Config + DB helpers ────────────────────────────────────────────────────────
+# Catalog cache
 
-def load_config() -> Config:
-    return Config(
-        chroma_collection_name=os.getenv("CHROMA_COLLECTION_NAME") or "research_papers",
-        chroma_persistant_dir=os.getenv("CHROMA_PERSISTANT_DIR") or "rag-store/chroma",
-        upload_file_limit=int(os.getenv("UPLOAD_FILE_LIMIT") or 10),
-        postgres_conn_string=os.getenv("POSTGRES_CONNECTION_STRING") or ""
-    )
+class CatalogCache:
+    """Papers that finished indexing, newest first. Every question and search
+    needs this list, so it is kept for a short while instead of being read
+    from Postgres each time. Indexing and removal clear it straight away."""
+
+    LIMIT = 500
+
+    def __init__(self, ttl_seconds: float = 60.0):
+        self._ttl = ttl_seconds
+        self._papers: list[PaperInfo] | None = None
+        self._loaded_at = 0.0
+        self._lock = asyncio.Lock()
+
+    def invalidate(self) -> None:
+        self._papers = None
+
+    async def get(self, pool: AsyncConnectionPool) -> list[PaperInfo]:
+        papers = self._papers
+        if papers is not None and time.monotonic() - self._loaded_at < self._ttl:
+            return papers
+        async with self._lock:
+            if self._papers is not None and time.monotonic() - self._loaded_at < self._ttl:
+                return self._papers
+            async with pool.connection() as conn, conn.cursor() as cur:
+                await cur.execute(
+                    """
+                    SELECT paper_id, paper_title, paper_authors, paper_summary
+                    FROM paper_store WHERE status = 'done'
+                    ORDER BY paper_id DESC LIMIT %s
+                    """,
+                    (self.LIMIT,),
+                )
+                rows = await cur.fetchall()
+            self._papers = [
+                PaperInfo(
+                    paper_id=str(r[0]),
+                    title=r[1] or "Untitled",
+                    authors=", ".join(r[2]) if r[2] else None,
+                    summary=r[3],
+                )
+                for r in rows
+            ]
+            self._loaded_at = time.monotonic()
+            return self._papers
 
 
-async def get_meta_db(request: Request):
-    """FastAPI dependency: yields a checked-out pool connection."""
-    _conn_pool: AsyncConnectionPool = request.app.state.meta_db
-    async with _conn_pool.connection() as _connection:
-        yield _connection
+def library_changed(app: FastAPI, paper_id: str | None = None) -> None:
+    """Drop everything that depends on which papers are in the library."""
+    app.state.catalog.invalidate()
+    app.state.semantic_cache.invalidate(LIBRARY_SCOPE)
+    if paper_id:
+        app.state.semantic_cache.invalidate(frozenset({paper_id}))
 
 
-async def indexer_bg_worker(
-    app: FastAPI,
-    paper_id: str,
-    paper_title: str,
-    content: bytes,
-) -> None:
-    """Background task: index a PDF and update its status in the DB.
+# Indexing job
 
-    A semaphore caps how many PDFs are parsed and embedded at once, so a burst
-    of uploads queues up instead of exhausting CPU and memory.
+async def indexer_bg_worker(app: FastAPI, paper_id: str, paper_title: str, content: bytes) -> None:
+    """Index one PDF in the background and record how it went.
+
+    A semaphore limits how many PDFs are parsed and embedded at once, so a
+    burst of uploads waits its turn instead of using up CPU and memory.
     """
     try:
         async with app.state.index_slots:
@@ -188,18 +190,22 @@ async def indexer_bg_worker(
                 "UPDATE paper_store SET status = 'done', paper_chunks_created = %s WHERE paper_id = %s",
                 (chunks_created, paper_id),
             )
-        # Library answers may now be out of date.
-        app.state.semantic_cache.invalidate(LIBRARY_SCOPE)
+        library_changed(app)
+        app.state.metrics.record("index_done", value=chunks_created)
     except Exception as exc:
-        logger.exception("Failed to index paper %s", paper_id)
-        # Only our own ValueError messages are written for the user to see;
-        # anything else could expose internals.
-        reason = str(exc)[:300] if isinstance(exc, ValueError) else "Indexing failed. The PDF may be scanned or damaged."
+        # Only messages we wrote ourselves are shown to the user; anything
+        # else could leak details about the server.
+        if isinstance(exc, IndexingError):
+            logger.warning("Paper %s was not indexed: %s", paper_id, exc)
+            reason = str(exc)[:300]
+        else:
+            logger.exception("Failed to index paper %s", paper_id)
+            reason = "Indexing failed. The PDF may be scanned or damaged."
         try:
-            # Drop any chunks a half-finished run left behind.
+            # Remove any passages a half-finished run left behind.
             await asyncio.to_thread(delete_paper, app.state.vector_store, paper_id)
         except Exception:
-            logger.exception("Could not clean up chunks of paper %s", paper_id)
+            logger.exception("Could not clean up passages of paper %s", paper_id)
         try:
             async with app.state.meta_db.connection() as connection:
                 await connection.execute(
@@ -208,3 +214,4 @@ async def indexer_bg_worker(
                 )
         except Exception:
             logger.exception("Could not mark paper %s as failed", paper_id)
+        app.state.metrics.record("index_failed", detail=type(exc).__name__)

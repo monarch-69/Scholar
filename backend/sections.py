@@ -10,13 +10,20 @@ questions about who wrote a paper land on the title page.
 """
 from __future__ import annotations
 
+import re
+from bisect import bisect_right
 from collections import Counter
 from dataclasses import dataclass, field
-import re
+from functools import cached_property
 
 import pymupdf
 
 FRONT_MATTER = "Title and authors"
+
+
+class IndexingError(ValueError):
+    """A problem with the PDF itself. Its message is shown to the uploader."""
+
 
 KNOWN_HEADINGS = {
     "abstract", "introduction", "background", "related work", "related works",
@@ -59,29 +66,54 @@ class Section:
     page_end: int
     kind: str = "body"              # front | body | references
     parts: list[str] = field(default_factory=list)
+    part_pages: list[int] = field(default_factory=list)     # 1-based page of each part
+
+    def add(self, text: str, page: int) -> None:
+        self.parts.append(text)
+        self.part_pages.append(page)
 
     @property
     def path(self) -> str:
         return self.title if self.parent == self.title else f"{self.parent} › {self.title}"
 
+    @cached_property
+    def _joined(self) -> tuple[str, list[int], list[int]]:
+        text, offsets, pages = _join_lines(self.parts, self.part_pages)
+        lead = len(text) - len(text.lstrip())
+        return text.strip(), [max(0, o - lead) for o in offsets], pages
+
     @property
     def text(self) -> str:
-        return _join_lines(self.parts).strip()
+        return self._joined[0]
+
+    def page_at(self, offset: int) -> int:
+        """The page a character of `text` came from."""
+        _, offsets, pages = self._joined
+        i = bisect_right(offsets, offset) - 1
+        return pages[i] if i >= 0 and pages else self.page_start
 
 
-def _join_lines(parts: list[str]) -> str:
+def _join_lines(parts: list[str], pages: list[int]) -> tuple[str, list[int], list[int]]:
+    """Join lines into text, re-joining words hyphenated across lines.
+    Also returns where each line starts in the text, and its page."""
     out = ""
-    for part in parts:
+    offsets: list[int] = []
+    out_pages: list[int] = []
+    for part, page in zip(parts, pages, strict=True):
         if part == "\n":
             out = out.rstrip() + "\n"
             continue
+        part = re.sub(r"[ \t]+", " ", part).strip()
+        if not part:
+            continue
         if out.endswith("-") and part[:1].islower():
-            out = out[:-1] + part           # re-join a word hyphenated across lines
+            out = out[:-1]                  # "evalu-" + "ation" -> "evaluation"
         elif out and not out.endswith("\n"):
-            out += " " + part
-        else:
-            out += part
-    return re.sub(r"[ \t]+", " ", out)
+            out += " "
+        offsets.append(len(out))
+        out_pages.append(page)
+        out += part
+    return out, offsets, out_pages
 
 
 def _read_lines(document: pymupdf.Document) -> list[Line]:
@@ -212,7 +244,7 @@ def _level(text: str, size: float, size_rank: dict[float, int]) -> int:
 
 def extract_sections(document: pymupdf.Document, max_pages: int | None = None) -> list[Section]:
     if max_pages is not None and document.page_count > max_pages:
-        raise ValueError(f"PDF has {document.page_count} pages; the limit is {max_pages}.")
+        raise IndexingError(f"The PDF has {document.page_count} pages; the limit is {max_pages}.")
 
     lines = _merge_number_lines(_drop_running_heads(_read_lines(document), document.page_count))
     if not lines:
@@ -255,12 +287,12 @@ def extract_sections(document: pymupdf.Document, max_pages: int | None = None) -
         if inline and current.kind == "front":
             sections.append(current)
             current = start(inline.group(1).title(), 1, ln.page)
-            current.parts.append(inline.group("rest"))
+            current.add(inline.group("rest"), ln.page + 1)
             last_block = (ln.page, ln.block)
             continue
         if last_block is not None and (ln.page, ln.block) != last_block:
-            current.parts.append("\n")
-        current.parts.append(ln.text)
+            current.add("\n", ln.page + 1)
+        current.add(ln.text, ln.page + 1)
         current.page_end = ln.page + 1
         last_block = (ln.page, ln.block)
     sections.append(current)
@@ -271,9 +303,11 @@ def extract_sections(document: pymupdf.Document, max_pages: int | None = None) -
         # No usable structure: keep the title page, index the rest as one section.
         front = sections[0] if sections and sections[0].kind == "front" else None
         rest = [p for s in body_sections for p in s.parts]
+        rest_pages = [p for s in body_sections for p in s.part_pages]
         if not body_sections and front is not None:
-            rest, front = front.parts, None      # no headings at all: nothing is "front matter"
-        whole = Section("Full text", 1, "Full text", 1, 1, document.page_count, parts=rest)
+            # No headings at all, so nothing counts as front matter.
+            rest, rest_pages, front = front.parts, front.part_pages, None
+        whole = Section("Full text", 1, "Full text", 1, 1, document.page_count, parts=rest, part_pages=rest_pages)
         return [s for s in (front, whole) if s is not None and s.text]
     for i, s in enumerate(sections):
         s.index = i

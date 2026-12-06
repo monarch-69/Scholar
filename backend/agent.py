@@ -14,16 +14,16 @@ shows no references.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Callable, List
 
 from langchain_core.documents import Document
 from langchain_core.tools import tool as lc_tool
 
 from vector_store import paper_chunks, passage_text
 
-# Labels shown in the UI for each tool call
-TOOL_LABELS: dict = {
+# What the UI shows while each tool runs.
+TOOL_LABELS: dict[str, str] = {
     "search_paper": "Searching the paper",
     "list_sections": "Listing sections",
     "read_section": "Reading section",
@@ -33,7 +33,7 @@ TOOL_LABELS: dict = {
 
 _CITE_GROUP = re.compile(r"\[(P\d+(?:\s*[,;]\s*P\d+)*)\]")
 _CITE_LABEL = re.compile(r"P\d+")
-_READ_SECTION_CHARS = 9000      # cap on one read_section call, to keep prompts small
+_READ_SECTION_CHARS = 9000      # one read_section call returns at most this much text
 
 
 @dataclass
@@ -44,7 +44,7 @@ class PaperInfo:
     summary: str | None = None
 
 
-# ── System prompt ──────────────────────────────────────────────────────────────
+# System prompt
 
 _BASE_PROMPT = """You are Scholar, a research assistant inside the Scholar app. You help people understand research papers that have been uploaded to this app's library.
 
@@ -84,25 +84,28 @@ _LIBRARY_SCOPE = """This conversation
 - To answer questions about what a paper says, the user must select that paper in the bar at the top. Say so if they ask about a paper's content."""
 
 
+def _one_line(text: str) -> str:
+    return " ".join(str(text).split())[:300]
+
+
 def system_prompt(paper: PaperInfo | None, library_size: int) -> str:
     if paper is None:
         scope = _LIBRARY_SCOPE.format(count=library_size)
     else:
-        # Titles and authors are typed by whoever uploaded the paper: keep
-        # them on one line and short, so they can't pose as instructions.
-        clean = lambda t: " ".join(str(t).split())[:300]
-        authors = f" by {clean(paper.authors)}" if paper.authors else ""
-        scope = _PAPER_SCOPE.format(title=clean(paper.title), authors=authors)
+        # Whoever uploaded the paper typed the title and authors. One short
+        # line each makes it harder to smuggle instructions in through them.
+        authors = f" by {_one_line(paper.authors)}" if paper.authors else ""
+        scope = _PAPER_SCOPE.format(title=_one_line(paper.title), authors=authors)
     return _BASE_PROMPT.format(scope=scope)
 
 
-# ── Passage labels ─────────────────────────────────────────────────────────────
+# Passage labels
 
 @dataclass
 class PassageRegistry:
-    """Gives every distinct passage one stable label for this request."""
-    labels: dict = field(default_factory=dict)      # chunk key -> "P3"
-    passages: dict = field(default_factory=dict)    # "P3" -> Document
+    """Gives each distinct passage one label for the length of a request."""
+    labels: dict[str, str] = field(default_factory=dict)          # passage key -> "P3"
+    passages: dict[str, Document] = field(default_factory=dict)   # "P3" -> passage
 
     @staticmethod
     def _key(doc: Document) -> str:
@@ -124,17 +127,16 @@ class PassageRegistry:
         return f"[{self.add(doc)}] {m.get('name', 'Unknown paper')} | {where}{page}\n{passage_text(doc)}"
 
 
-def cited_labels(answer: str) -> List[str]:
+def cited_labels(answer: str) -> list[str]:
     """Labels in order of first appearance, e.g. ["P3", "P1"]."""
-    seen: List[str] = []
+    seen: dict[str, None] = {}
     for group in _CITE_GROUP.findall(answer):
         for label in _CITE_LABEL.findall(group):
-            if label not in seen:
-                seen.append(label)
-    return seen
+            seen.setdefault(label)
+    return list(seen)
 
 
-def build_sources(answer: str, registry: PassageRegistry) -> List[dict]:
+def build_sources(answer: str, registry: PassageRegistry) -> list[dict]:
     """The passages the answer cited, numbered in citation order. Labels the
     model invented (not given to it) are dropped."""
     sources = []
@@ -155,24 +157,23 @@ def build_sources(answer: str, registry: PassageRegistry) -> List[dict]:
     return sources
 
 
-# ── Tools ──────────────────────────────────────────────────────────────────────
+# Tools
 
-def make_tools(vector_store, paper: PaperInfo | None, catalog: List[PaperInfo],
-               registry: PassageRegistry) -> List[Callable]:
-    """Tools for one request. With a paper selected, the content tools only see
-    that paper; the library tools only ever see papers in this library."""
-    known_ids = {p.paper_id for p in catalog}
+def make_tools(vector_store, paper: PaperInfo | None, catalog: list[PaperInfo],
+               registry: PassageRegistry) -> list[Callable]:
+    """Tools for one request. With a paper selected, the content tools only
+    see that paper. The library tools only see papers that finished indexing."""
     by_id = {p.paper_id: p for p in catalog}
 
     @lc_tool
     def find_related_papers(topic: str) -> str:
         """Find papers in this library related to a topic. Returns the closest papers, each with its best-matching passages."""
-        docs: List[Document] = vector_store.similarity_search(topic, k=24)
+        docs: list[Document] = vector_store.similarity_search(topic, k=24)
         grouped: dict = {}
         for doc in docs:
             pid = doc.metadata.get("id")
-            if pid not in known_ids:
-                continue                       # deleted or unfinished papers
+            if pid not in by_id:
+                continue                       # removed, or still indexing
             grouped.setdefault(pid, [])
             if len(grouped[pid]) < 2:
                 grouped[pid].append(doc)
@@ -207,11 +208,19 @@ def make_tools(vector_store, paper: PaperInfo | None, catalog: List[PaperInfo],
         return [find_related_papers, list_library]
 
     pid = paper.paper_id
+    loaded: list[Document] = []
+
+    def chunks() -> list[Document]:
+        # list_sections and read_section both need every passage of the
+        # paper; read them from Chroma once per request.
+        if not loaded:
+            loaded.extend(paper_chunks(vector_store, pid))
+        return loaded
 
     @lc_tool
     def search_paper(query: str) -> str:
         """Search the selected paper for passages about a specific detail or question."""
-        docs: List[Document] = vector_store.similarity_search(query, k=6, filter={"id": pid})
+        docs: list[Document] = vector_store.similarity_search(query, k=6, filter={"id": pid})
         if not docs:
             return "No matching passages in this paper."
         return "\n\n---\n\n".join(registry.render(d) for d in docs)
@@ -219,27 +228,25 @@ def make_tools(vector_store, paper: PaperInfo | None, catalog: List[PaperInfo],
     @lc_tool
     def list_sections() -> str:
         """List the sections of the selected paper, in order."""
-        seen = []
-        for d in paper_chunks(vector_store, pid):
-            path = d.metadata.get("section_path") or d.metadata.get("section")
-            if path and path not in seen:
-                seen.append(path)
-        if not seen:
+        paths = dict.fromkeys(
+            d.metadata.get("section_path") or d.metadata.get("section") for d in chunks()
+        )
+        paths.pop(None, None)
+        if not paths:
             return "This paper has no section information. Use search_paper instead."
-        return "\n".join(f"- {p}" for p in seen)
+        return "\n".join(f"- {p}" for p in paths)
 
     @lc_tool
     def read_section(section: str) -> str:
         """Read every passage of one section of the selected paper (for example "Methodology" or "3.1 System Architecture"). Subsections are included when you name their parent."""
         wanted = section.strip().lower()
-        chunks = paper_chunks(vector_store, pid)
 
         def matches(d: Document) -> bool:
             m = d.metadata
             names = [str(m.get(k, "")).lower() for k in ("section", "parent", "section_path")]
             return any(wanted == n or (len(wanted) >= 4 and wanted in n) for n in names)
 
-        picked = [d for d in chunks if matches(d)]
+        picked = [d for d in chunks() if matches(d)]
         if not picked:
             return f"No section called '{section}'. Call list_sections to see the exact names."
         out, used = [], 0
@@ -255,10 +262,11 @@ def make_tools(vector_store, paper: PaperInfo | None, catalog: List[PaperInfo],
     return [search_paper, list_sections, read_section, find_related_papers]
 
 
-# ── LLM token extraction ───────────────────────────────────────────────────────
+# Streaming
 
 def extract_token(chunk) -> str:
-    """Extract plain text from an LLM chunk or message (handles Gemini content blocks)."""
+    """The text in a streamed model chunk. Gemini sometimes sends a list of
+    content blocks instead of a plain string."""
     content = chunk.content
     if isinstance(content, str):
         return content

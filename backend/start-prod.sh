@@ -1,10 +1,15 @@
 #!/usr/bin/env bash
-# Production server.
-# Exactly ONE worker: the answer cache, rate limits and the 100-person
-# capacity counter live in this process's memory. More workers would each
-# keep their own copy and let more people in than intended.
-set -e
+# Production server: the API and the built frontend on 127.0.0.1:8000.
+#
+# Exactly one worker. Rate limits, the 100-person counter and the answer
+# cache live in this process's memory; several workers would each keep their
+# own copy and let in more people than intended.
+#
+# Build the frontend first:  (cd ../frontend && npm ci && npm run build)
+# Behind Cloudflare Tunnel, set TRUSTED_PROXY_HEADER=CF-Connecting-IP in .env
+# so each visitor is rate-limited by their own IP.
+set -euo pipefail
 cd "$(dirname "$0")"
 source ./.venv/bin/activate
 export SCHOLAR_ENV=production
-exec uvicorn app:app --host 127.0.0.1 --port 8000 --workers 1 --proxy-headers --forwarded-allow-ips 127.0.0.1
+exec uvicorn app:app --host 127.0.0.1 --port 8000 --workers 1 --no-server-header
