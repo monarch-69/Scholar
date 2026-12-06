@@ -115,3 +115,24 @@ def test_page_cap():
     doc = make_pdf([(BODY, 10, False)] * 200)
     with pytest.raises(ValueError):
         extract_sections(doc, max_pages=2)
+
+
+
+def test_page_of_each_passage():
+    doc = pymupdf.open()
+    pages = [
+        [("A Test Paper", 20, True), ("1 Introduction", 14, True), ("Words on the first page. " * 3, 10, False)]
+        + [(BODY, 10, False)] * 3,
+        [("Words on the second page. " * 3, 10, False)] + [(BODY, 10, False)] * 3,
+        [("2 Method", 14, True)] + [(BODY, 10, False)] * 3,
+    ]
+    for lines in pages:
+        page = doc.new_page()
+        y = 60
+        for text, size, bold in lines:
+            page.insert_text((60, y), text, fontsize=size, fontname="hebo" if bold else "helv")
+            y += size + 8
+    intro = {s.title: s for s in extract_sections(doc)}["1 Introduction"]
+    assert (intro.page_start, intro.page_end) == (1, 2)
+    assert intro.page_at(0) == 1
+    assert intro.page_at(intro.text.index("Words on the second page")) == 2

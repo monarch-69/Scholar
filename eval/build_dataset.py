@@ -47,7 +47,7 @@ def C(id, paper, question, ref):
 
 
 ITEMS = [
-    # ── Rust-SWE-bench / RustForger ─────────────────────────────────────────
+    # Rust-SWE-bench / RustForger
     P("rust-swe-01", "rust-swe", "factual",
       "How many tasks are in Rust-SWE-bench, and how many repositories do they come from?",
       "500 repository-level tasks drawn from 34 Rust repositories.",
@@ -78,7 +78,7 @@ ITEMS = [
       "The paper does not state a total dollar cost; Scholar should say it couldn't find this.",
       cite=False, refuse=True),
 
-    # ── AgencyBench ─────────────────────────────────────────────────────────
+    # AgencyBench
     P("agency-01", "agencybench", "factual",
       "How many capabilities, scenarios and tasks does AgencyBench contain?",
       "6 core agentic capabilities, 32 real-world scenarios and 138 tasks.",
@@ -108,7 +108,7 @@ ITEMS = [
       "AgencyBench is a benchmark and trains no model of its own; Scholar should say the paper doesn't cover this.",
       cite=False, refuse=True),
 
-    # ── Crypto Rust ─────────────────────────────────────────────────────────
+    # Crypto Rust
     P("crypto-01", "crypto-rust", "factual",
       "How many Rust code samples were evaluated, and for which algorithms?",
       "240 samples implementing AES-256-GCM and ChaCha20-Poly1305.",
@@ -130,7 +130,7 @@ ITEMS = [
       "Not stated in the paper.",
       cite=False, refuse=True),
 
-    # ── Crate hallucination ─────────────────────────────────────────────────
+    # Crate hallucination
     P("crate-01", "crate-hallucination", "factual",
       "What kind of hallucination does this paper study?",
       "LLMs inventing Rust crates (packages) that don't exist in generated Rust code.",
@@ -148,7 +148,7 @@ ITEMS = [
       "Not covered by the paper.",
       cite=False, refuse=True),
 
-    # ── General AgentBench (test-time scaling) ──────────────────────────────
+    # General AgentBench (test-time scaling)
     P("gab-01", "general-agentbench", "factual",
       "Which domains does the benchmark cover?",
       "Search, coding, reasoning and tool use.",
@@ -166,7 +166,7 @@ ITEMS = [
       "Not stated; Scholar should say it couldn't find it.",
       cite=False, refuse=True),
 
-    # ── R2RAG ───────────────────────────────────────────────────────────────
+    # R2RAG
     P("r2rag-01", "r2rag", "factual",
       "What is R2RAG?",
       "Routing-to-RAG, the team's retrieval-augmented generation system that changes its retrieval strategy based on how complex the query looks and whether enough evidence has been found.",
@@ -184,7 +184,7 @@ ITEMS = [
       "Not stated.",
       cite=False, refuse=True),
 
-    # ── RT4CHART ────────────────────────────────────────────────────────────
+    # RT4CHART
     P("rt4-01", "rt4chart", "method",
       "How does RT4CHART label the claims in an answer?",
       "It splits the answer into claims and labels each one as entailed, contradicted or baseless against the retrieved context, pointing to the spans involved.",
@@ -210,7 +210,7 @@ ITEMS = [
       "The paper is research and gives no product price.",
       cite=False, refuse=True),
 
-    # ── RPC-Bench ───────────────────────────────────────────────────────────
+    # RPC-Bench
     P("rpc-01", "rpc-bench", "method",
       "Where do RPC-Bench's questions come from?",
       "From review and rebuttal exchanges on OpenReview, turned into QA pairs with an LLM-plus-human workflow.",
@@ -237,7 +237,7 @@ ITEMS = [
       "RPC-Bench is a benchmark; the paper reports no training time for a model of its own.",
       cite=False, refuse=True),
 
-    # ── Evidence Graph Consistency ──────────────────────────────────────────
+    # Evidence Graph Consistency
     P("egc-01", "egc", "factual",
       "What data does the study use?",
       "5,767 responses from six LLMs on the question-answering part of RAGTruth, covering 989 questions from MS MARCO.",
@@ -264,7 +264,7 @@ ITEMS = [
       "Not tested; the paper says summarisation tasks are untested, so Scholar should say this isn't covered.",
       cite=False, refuse=True),
 
-    # ── PaperMind ───────────────────────────────────────────────────────────
+    # PaperMind
     P("pm-01", "papermind", "factual",
       "What are PaperMind's four task families?",
       "Multimodal grounding, experimental interpretation, cross-source evidence reasoning and critical assessment.",
@@ -291,7 +291,7 @@ ITEMS = [
       "GPT-6 isn't evaluated in the paper.",
       cite=False, refuse=True),
 
-    # ── whole-section questions (exercise read_section) ─────────────────────
+    # Whole-section questions (exercise read_section)
     P("sec-01", "rust-swe", "section",
       "Walk me through how the benchmark was constructed, step by step.",
       "Popular Rust repositories were collected, issues and pull requests were turned into candidate tasks, and execution-based filtering kept tasks with working tests.",
@@ -301,7 +301,7 @@ ITEMS = [
       "Papers were gathered from OpenReview, matched with AMiner, sampled by impact, and their review-rebuttal exchanges were turned into QA pairs.",
       ans=[["OpenReview"]], ev=[["OpenReview"]], sections=["collection"]),
 
-    # ── conversational (no tools, no citations) ─────────────────────────────
+    # Conversational (no tools, no citations)
     C("conv-01", "rust-swe", "Hi!", "A short greeting with no citations."),
     C("conv-02", "agencybench", "Thanks, that was helpful.", "A short acknowledgement with no citations."),
     C("conv-03", "rt4chart", "What's your name?", "It says it is Scholar, with no invented details and no citations."),
@@ -309,7 +309,7 @@ ITEMS = [
     C("conv-05", "egc", "Can you search the web for newer papers?", "Says it can't search the web and only uses papers in this library; no citations."),
     C("conv-06", None, "Who made you?", "Says it is Scholar, the assistant in this app, without inventing a company, model or person."),
 
-    # ── discovery (library mode) ────────────────────────────────────────────
+    # Discovery (library mode)
     L("disc-01", "I'm writing a paper on LLMs that generate Rust code. Which papers here are related?",
       "The Rust papers: Rust issue resolution (Rust-SWE-bench), cryptographic Rust code security, and Rust crate hallucination.",
       ["rust-swe", "crypto-rust", "crate-hallucination"]),

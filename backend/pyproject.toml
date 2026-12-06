@@ -1,0 +1,17 @@
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["F", "E", "W", "I", "B", "S", "UP", "SIM", "RUF", "ASYNC"]
+ignore = [
+    "E501",    # long SQL and messages read better on one line
+    "B008",    # FastAPI's File() / Form() defaults
+    "RUF001", "RUF002", "RUF003",   # typographic characters in user-facing text
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S106"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

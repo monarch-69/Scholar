@@ -18,12 +18,11 @@ import json
 import os
 import random
 import re
-import statistics
 import sys
 import time
 import urllib.request
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 try:
@@ -51,7 +50,7 @@ NONE_FOUND = re.compile(
 )
 
 
-# ── helpers ───────────────────────────────────────────────────────────────────
+# Helpers
 
 def norm(text: str) -> str:
     text = text.replace("­", "").replace("ﬁ", "fi").replace("ﬂ", "fl")
@@ -84,7 +83,7 @@ def bootstrap_ci(xs: list[float], n: int = 2000, seed: int = 7) -> tuple[float, 
     """95% percentile bootstrap interval for a mean."""
     if len(xs) < 2:
         return None
-    rnd = random.Random(seed)
+    rnd = random.Random(seed)  # noqa: S311  (statistics, not security)
     means = sorted(sum(rnd.choice(xs) for _ in xs) / len(xs) for _ in range(n))
     return means[int(0.025 * n)], means[int(0.975 * n) - 1]
 
@@ -93,7 +92,7 @@ def log(msg: str) -> None:
     print(msg, flush=True)
 
 
-# ── API client ────────────────────────────────────────────────────────────────
+# API client
 
 class Scholar:
     def __init__(self, base: str):
@@ -190,7 +189,7 @@ class Scholar:
         return out
 
 
-# ── steps ─────────────────────────────────────────────────────────────────────
+# Steps
 
 def download(paper: dict, pdf_dir: Path) -> Path:
     pdf_dir.mkdir(parents=True, exist_ok=True)
@@ -276,12 +275,12 @@ def judge(items: list[dict], model_name: str) -> None:
                 it["score"]["judge_correct"] = bool(verdict.get("correct"))
                 it["score"]["judge_reason"] = str(verdict.get("reason", ""))[:300]
                 break
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 log(f"    judge retry {it['id']}: {type(exc).__name__}")
                 time.sleep(5 * (attempt + 1))
 
 
-# ── scoring ───────────────────────────────────────────────────────────────────
+# Scoring
 
 def score_item(it: dict, key_by_pid: dict, title_by_key: dict) -> dict:
     r = it["result"]
@@ -422,16 +421,15 @@ def summarise(items: list[dict], search_rows: list[dict], lib_rows: list[dict], 
         group = cats.get(cat, [])
         if not group:
             continue
-        def mv(k):
-            xs = [float(i["score"][k]) for i in group if i["score"].get(k) is not None]
-            return mean(xs)
+        def mv(k, group=group):
+            return mean([float(i["score"][k]) for i in group if i["score"].get(k) is not None])
         by_cat.append({"category": cat, "n": len(group), "correctness": mv("answer_correct"),
                        "evidence_recall": mv("evidence_recall"), "citation_precision": mv("citation_precision")})
 
     return {"metrics": metrics, "by_category": by_cat, "cached_answers": cached}
 
 
-# ── main ──────────────────────────────────────────────────────────────────────
+# Main
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -451,7 +449,7 @@ def main() -> None:
 
     meta = json.loads((HERE / "papers.json").read_text())
     papers = meta["papers"]
-    items = [json.loads(l) for l in (HERE / "dataset.jsonl").read_text().splitlines() if l.strip()]
+    items = [json.loads(line) for line in (HERE / "dataset.jsonl").read_text().splitlines() if line.strip()]
     if args.only:
         wanted = set(args.only.split(","))
         items = [i for i in items if i["id"] in wanted]
@@ -467,7 +465,7 @@ def main() -> None:
     for p in papers:
         try:
             pdf = download(p, Path(args.pdf_dir))
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             log(f"  ! {p['key']}: download failed ({exc}). Put the PDF at {Path(args.pdf_dir)}/{p['arxiv']}.pdf and rerun.")
             continue
         text_by_key[p["key"]] = pdf_text(pdf)
@@ -530,7 +528,7 @@ def main() -> None:
         judge(valid, args.judge_model)
     summary = summarise(valid, search_rows, lib_rows, models, models["primary"])
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     report = {
         "generated_at": now.isoformat(timespec="seconds"),
         "dataset": {"name": meta["name"], "version": meta["version"], "items": len(valid),
@@ -594,7 +592,9 @@ def render_markdown(report: dict) -> str:
             ci = f"{mt['ci95'][0] * 100:.0f}–{mt['ci95'][1] * 100:.0f}%"
         lines.append(f"| {mt['label']} | {val} | {ci} | {mt['n']} |")
     lines += ["", "| Type | n | Correct | Evidence found | Citations on target |", "|---|---|---|---|---|"]
-    f = lambda x: "n/a" if x is None else f"{x * 100:.0f}%"
+    def f(x):
+        return "n/a" if x is None else f"{x * 100:.0f}%"
+
     for r in report["by_category"]:
         lines.append(f"| {r['category']} | {r['n']} | {f(r['correctness'])} | {f(r['evidence_recall'])} | {f(r['citation_precision'])} |")
     if report.get("cached_answers"):

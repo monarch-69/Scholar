@@ -1,0 +1,7 @@
+[tool.ruff]
+extend = "../backend/pyproject.toml"
+
+[tool.ruff.lint]
+# A command-line script: asserts check the dataset, and the downloads only
+# ever go to fixed https://arxiv.org URLs.
+extend-ignore = ["S101", "S310"]
