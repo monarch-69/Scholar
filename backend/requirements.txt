@@ -15,3 +15,4 @@ langgraph==1.2.11
 pymupdf==1.28.2
 numpy==2.5.2
 uuid_utils==0.17.0
+argon2-cffi==25.1.0

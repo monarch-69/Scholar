@@ -18,3 +18,8 @@ dist
 */*/chroma
 
 *.patch
+
+*.tsbuildinfo
+
+# evaluation downloads
+eval/pdfs/

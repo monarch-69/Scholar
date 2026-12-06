@@ -4,18 +4,20 @@ A web app for uploading research papers (PDFs) and asking questions about their 
 
 ## What it does
 
-- **Upload PDFs** - accepted immediately and indexed in the background; you can keep using the app while it processes
-- **Track indexing** - each paper's indexing status (processing / done / failed) is stored in PostgreSQL
-- **ReAct agent loop** - instead of a single retrieval pass, a LangGraph agent decides which tool to call, sees the results, and decides whether to search again or answer. This loop repeats until the agent has enough information, capped at 5 tool calls
-- **Four retrieval tools the agent can choose from:**
-  - `search_papers` - general semantic search across all selected papers
-  - `compare_papers` - searches each paper individually for a specific aspect so the agent can compare them side by side
-  - `extract_structured` - targeted retrieval for specific fields: methodology, datasets, results, limitations, contributions, or future work
-  - `find_contradictions` - retrieves per paper on a topic so the agent can identify conflicting claims
-- **Streaming** - tool calls and the final answer are streamed to the frontend via SSE; the UI shows each tool invocation as it happens, then streams the answer token by token
-- **Source attribution** - after the agent finishes, every document it retrieved is collected and shown as sources under the answer
-- **Library** - browse all indexed papers; ask questions scoped to a single paper or across your whole library
-- **Semantic cache** - questions with cosine similarity ≥ 0.92 against a previously answered question (for the same paper set) return the cached answer without touching the agent, tools, or LLM
+- **Accounts** - sign up with a username, email and password; sessions are HttpOnly cookies. Everyone signed in shares one library
+- **Upload PDFs** - accepted immediately and indexed in the background; the same PDF can't be added twice
+- **Section-aware indexing** - each PDF is split at its own headings (Abstract, 3.1 Method, Results, ...), then into passages that never cross a section. The title page stays whole and the reference list is skipped
+- **Ask one paper** - pick a paper and ask about it. A LangGraph ReAct agent chooses its tools:
+  - `search_paper` - semantic search inside the selected paper
+  - `list_sections` / `read_section` - read a whole section, for "explain the method" questions
+  - `find_related_papers` - find other papers in this library on a topic
+- **Find related papers** - with no paper selected, Scholar helps you find papers in this library for your topic (`find_related_papers`, `list_library`). It never searches the web
+- **Numbered citations** - every passage the agent sees gets a label like `[P3]`. The answer cites the labels it used, and only those passages are shown, numbered to match. Greetings cite nothing
+- **Semantic search** - search passages by meaning, across the library or in one paper, with no AI model involved
+- **Streaming** - tool calls and the answer stream to the browser over SSE
+- **Limits** - at most 100 people active at once (`MAX_ACTIVE_USERS`), per-user rate limits on asking, searching and uploading, and lockout after 5 wrong passwords
+- **Semantic cache** - a question very close to an earlier one about the same paper (cosine similarity >= 0.92) reuses the earlier answer
+- **Evaluation** - `eval/` holds a 71-question test set over 10 recent arXiv papers and a script that scores a running server (see [eval/README.md](eval/README.md))
 
 ## Stack
 
@@ -33,8 +35,10 @@ A web app for uploading research papers (PDFs) and asking questions about their 
 ## Project structure
 
 ```
-backend/            FastAPI server, agent tools, indexing logic
-frontend/scholar/   React + TypeScript frontend (Vite)
+backend/            FastAPI server: agent.py (prompt, tools, citations), sections.py
+                    (PDF headings), security.py (passwords, sessions, limits)
+frontend/           React + TypeScript frontend (Vite)
+eval/               Test set, evaluation script and dataset card
 ```
 
 ## Prerequisites
@@ -49,27 +53,15 @@ frontend/scholar/   React + TypeScript frontend (Vite)
 
 ### 1 - PostgreSQL
 
-Create the database and table:
+Create an empty database:
 
 ```sql
 CREATE DATABASE research_rag;
-
-\c research_rag
-
-CREATE TABLE paper_store (
-    paper_id             UUID PRIMARY KEY,
-    paper_title          TEXT,
-    paper_summary        TEXT,
-    paper_authors        TEXT[],
-    paper_size           NUMERIC,
-    paper_chunks_created INTEGER,
-    indexed              BOOLEAN DEFAULT FALSE,
-    status               TEXT,
-    error                TEXT
-);
 ```
 
-The connection string is read from `POSTGRES_CONNECTION_STRING` in `backend/.env` (see step 3).
+The backend creates and upgrades its tables (`paper_store`, `app_users`,
+`app_sessions`) on startup. The connection string is read from
+`POSTGRES_CONNECTION_STRING` in `backend/.env` (see step 3).
 
 ### 2 - Ollama
 
@@ -103,8 +95,29 @@ INDEX_CONCURRENCY=2             # PDFs indexed at the same time
 GEMINI_PRIMARY_MODEL=gemini-3.5-flash-lite
 GEMINI_FALLBACK_MODEL=gemini-3.6-flash
 CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
-SCHOLAR_ENV=                    # set to "production" when deployed (hides /docs)
+SCHOLAR_ENV=                    # set to "production" when deployed (hides /docs, Secure cookies)
+
+# Accounts and limits (defaults shown)
+MAX_ACTIVE_USERS=100            # people active in the last ACTIVE_WINDOW_MIN minutes
+ACTIVE_WINDOW_MIN=15
+SESSION_DAYS=7
+COOKIE_SECURE=                  # true/false; defaults to true when SCHOLAR_ENV=production
+TRUSTED_PROXY_HEADER=           # e.g. CF-Connecting-IP behind Cloudflare Tunnel; only trusted from 127.0.0.1
+ADMIN_USERS=                    # comma-separated usernames that may remove any paper
+RATE_ASK=12/60,300/86400        # count/seconds, per user
+RATE_SEARCH=30/60,1000/86400
+RATE_INDEX=5/3600,20/86400
+RATE_LOGIN_IP=20/900            # per IP
+RATE_SIGNUP_IP=5/3600
 ```
+
+Run **one** server process (`--workers 1`). Rate limits, the 100-person
+counter and the answer cache live in that process's memory.
+
+**Upgrading from the old version:** papers indexed before section-aware
+indexing still work, but have no section information. Remove and re-upload
+them to get section citations and `read_section`. Old papers have no owner, so
+only a user listed in `ADMIN_USERS` can remove them.
 
 For tests, install the dev requirements and run pytest (needs Ollama running;
 the test indexes into a temporary store, never your real one):
@@ -117,7 +130,8 @@ python -m pytest
 Start the server:
 
 ```bash
-uvicorn app:app --reload
+./start.sh          # development, auto-reload
+./start-prod.sh     # production: one worker, bound to 127.0.0.1:8000
 ```
 
 API runs at `http://localhost:8000`.
@@ -125,7 +139,7 @@ API runs at `http://localhost:8000`.
 ### 4 - Frontend
 
 ```bash
-cd frontend/scholar
+cd frontend
 npm install
 npm run dev
 ```
@@ -134,9 +148,17 @@ App opens at `http://localhost:5173`.
 
 If your backend is on a different port, copy `.env.example` to `.env` and set `VITE_API_BASE`.
 
+## Security notes
+
+- Passwords are hashed with Argon2id. Session tokens are random; only their SHA-256 is stored.
+- The session cookie is HttpOnly and SameSite=Lax (Secure in production). State-changing requests from an unknown `Origin` are rejected.
+- Sign-in errors don't reveal whether an account exists. Five wrong passwords lock the account for 15 minutes.
+- Uploads are checked by their bytes, size and page count. Text from papers is treated as data by the agent prompt, not as instructions.
+- Questions and the passages used to answer them are sent to Google Gemini; the sign-in card says so.
+
 ## Known limitations
 
-- The semantic cache is in-memory and resets on every server restart.
-- The agent always calls at least one tool before answering, which adds latency compared to a direct LLM call.
-- Grounding is enforced through prompting; the LLM may still occasionally draw on its own training knowledge.
-- There is no persistent memory across sessions - the agent starts fresh for every question.
+- The semantic cache, rate limits and capacity counter are in-memory and reset on restart.
+- Grounding is enforced through prompting and citation checks; the LLM may still occasionally draw on its own knowledge.
+- Heading detection uses font size, bold text and numbering. Papers with unusual layouts fall back to a single "Full text" section.
+- There is no memory across questions - each question starts fresh.
