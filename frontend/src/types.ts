@@ -23,6 +23,8 @@ export interface Paper {
   error?: string;
   /** True when the signed-in user uploaded it (or is an admin). */
   can_remove?: boolean;
+  /** True when the signed-in user uploaded it. */
+  mine?: boolean;
   /** Epoch ms when the server accepted the upload; used to stop polling. */
   submitted_at: number;
 }

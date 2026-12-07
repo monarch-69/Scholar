@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import type { Paper } from "../types";
 
 interface Props {
@@ -10,6 +11,10 @@ interface Props {
   onFindRelated: () => void;
   onRemove: (paperId: string) => Promise<void>;
   onReview: (paperId: string) => void;
+  /** "Your papers": only your uploads, any status, no topic finder. */
+  own?: boolean;
+  /** Semantic search, shown next to the topic finder. */
+  search?: ReactNode;
 }
 
 /** Two clicks, so a paper isn't removed for everyone by accident. */
@@ -55,7 +60,7 @@ function matches(p: Paper, words: string[]): boolean {
 
 /** The library as a set of cards. Your own uploads that aren't finished
  *  (indexing, waiting for your review, or failed) come first. */
-export default function Library({ papers, signedIn, onOpen, onFindRelated, onRemove, onReview }: Props) {
+export default function Library({ papers, signedIn, onOpen, onFindRelated, onRemove, onReview, own, search }: Props) {
   const [filter, setFilter] = useState("");
 
   const { mine, ready } = useMemo(() => {
@@ -67,22 +72,24 @@ export default function Library({ papers, signedIn, onOpen, onFindRelated, onRem
     };
   }, [papers, filter]);
 
-  const total = papers.filter((p) => p.status === "done").length;
+  const total = own ? papers.length : papers.filter((p) => p.status === "done").length;
 
   return (
     <div className="lib">
       <div className="lib-head">
-        <h3 className="lib-title">Explore the library</h3>
+        <h3 className="lib-title">{own ? "Papers you published" : "Explore the library"}</h3>
         <p className="lib-sub">
-          {total === 0
-            ? "No papers yet."
-            : signedIn
-              ? "Find papers for what you're working on, or pick one to ask about it."
-              : "Browse what's here. Sign in to ask about any paper."}
+          {own
+            ? "Everything you uploaded, with its status. Only you and admins can remove these."
+            : total === 0
+              ? "No papers yet."
+              : signedIn
+                ? "Find papers for what you're working on, search inside them, or pick one to ask about it."
+                : "Browse what's here. Sign in to ask about any paper."}
         </p>
       </div>
 
-      {total > 0 && (
+      {!own && total > 0 && (
         <>
           <div className="lib-find">
             <div>
@@ -95,6 +102,13 @@ export default function Library({ papers, signedIn, onOpen, onFindRelated, onRem
               Describe my topic
             </button>
           </div>
+          {search && (
+            <div className="lib-semantic">
+              <p className="lib-find-title">Search inside the papers</p>
+              <p className="lib-find-sub">Finds passages by meaning. Nothing is written by AI: every result is the paper's own text.</p>
+              {search}
+            </div>
+          )}
           <p className="lib-or" role="separator">
             <span>or</span>
           </p>
@@ -126,10 +140,12 @@ export default function Library({ papers, signedIn, onOpen, onFindRelated, onRem
       {papers.length === 0 ? (
         <div className="paper lib-empty">
           <p>
-            <b>The library is empty.</b>
-            {signedIn
+            <b>{own ? "You haven't added a paper yet." : "The library is empty."}</b>
+            {own
               ? " Add a PDF and it shows up here while it indexes."
-              : " Sign in and add the first paper."}
+              : signedIn
+                ? " Add one from Your papers."
+                : " Sign in and add the first paper."}
           </p>
         </div>
       ) : mine.length + ready.length === 0 ? (

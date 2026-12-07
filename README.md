@@ -6,6 +6,8 @@ A web app for uploading research papers (PDFs) and asking questions about their 
 
 - **Public library** - anyone can browse the papers as cards (title, authors, summary). Asking needs an account: clicking a paper sends visitors to the sign-in page and back to that paper afterwards
 - **Accounts** - sign up with a username, email and password on `/signin`; sessions are HttpOnly cookies. Everyone signed in shares one library
+- **Dashboard** - once signed in, a sidebar (collapsible to icons) replaces the landing page: Library (browse, find papers for a topic, semantic search), Ask, Your papers (upload, plus everything you uploaded) and, for admins, Metrics
+- **Saved conversations** - each person's questions and answers are kept per paper (and for library mode), so they are there when you come back. Only the owner can see or clear them; the newest 50 per paper are kept, and they go when the paper or the account is removed
 - **Upload PDFs** - accepted immediately and indexed in the background; the same PDF can't be added twice
 - **Suggested summaries** - upload without a summary and Scholar writes one from the abstract. You check it, edit it if needed and accept it; only then does the paper join the library
 - **Section-aware indexing** - each PDF is split at its own headings (Abstract, 3.1 Method, Results, ...), then into passages that never cross a section. The title page stays whole and the reference list is skipped

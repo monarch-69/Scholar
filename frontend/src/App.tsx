@@ -10,6 +10,7 @@ import IndexForm from "./components/IndexForm";
 import Library from "./components/Library";
 import MetricsPanel from "./components/MetricsPanel";
 import SearchPanel from "./components/SearchPanel";
+import Sidebar from "./components/Sidebar";
 import SummaryReview from "./components/SummaryReview";
 import {
   getAllPapers,
@@ -35,6 +36,17 @@ function SectionTitle({ addr, children }: { addr: string; children: string }) {
 }
 
 const here = () => window.location.pathname + window.location.search;
+const SIDEBAR_KEY = "scholar.sidebar";
+
+function startCollapsed(): boolean {
+  try {
+    const saved = localStorage.getItem(SIDEBAR_KEY);
+    if (saved !== null) return saved === "collapsed";
+  } catch {
+    // storage blocked: fall through to the screen-size default
+  }
+  return window.innerWidth < 900;
+}
 
 export default function App() {
   const route = useRoute();
@@ -46,6 +58,18 @@ export default function App() {
   const [authReason, setAuthReason] = useState<string | undefined>();
   const [reviewId, setReviewId] = useState<string | null>(null);
   const prompted = useRef(new Set<string>());
+  const [collapsed, setCollapsed] = useState(startCollapsed);
+
+  function toggleSidebar() {
+    setCollapsed((c) => {
+      try {
+        localStorage.setItem(SIDEBAR_KEY, c ? "open" : "collapsed");
+      } catch {
+        // not saved; it still toggles for this visit
+      }
+      return !c;
+    });
+  }
 
   // Count a page view each time a page is shown.
   useEffect(() => {
@@ -114,10 +138,11 @@ export default function App() {
   // Pages that need (or skip) sign-in.
   useEffect(() => {
     if (route.page === "signin" && user) navigate(route.next, { replace: true });
-    if (route.page === "ask" && user === null) {
-      setAuthReason("Sign in to ask questions about the papers.");
-      navigate(signInPath(askPath(route.paper)), { replace: true });
+    if ((route.page === "ask" || route.page === "papers" || route.page === "metrics") && user === null) {
+      setAuthReason(route.page === "ask" ? "Sign in to ask questions about the papers." : "Sign in to continue.");
+      navigate(signInPath(here()), { replace: true });
     }
+    if (route.page === "metrics" && user && !user.is_admin) navigate("/", { replace: true });
   }, [route, user]);
 
   // A paper of yours that is waiting for its summary to be checked opens
@@ -135,7 +160,7 @@ export default function App() {
 
   function onAccepted(paper: Paper) {
     // You uploaded it, so you can review and remove it.
-    setPapers((prev) => [{ ...paper, can_remove: true }, ...prev]);
+    setPapers((prev) => [{ ...paper, can_remove: true, mine: true }, ...prev]);
   }
 
   async function onRemove(paperId: string) {
@@ -151,7 +176,7 @@ export default function App() {
   function onSignedIn(u: User) {
     setAuthReason(undefined);
     setUser(u);
-    navigate(route.page === "signin" ? route.next : "/ask", { replace: true });
+    navigate(route.page === "signin" ? route.next : "/", { replace: true });
   }
 
   async function onSignOut() {
@@ -181,13 +206,101 @@ export default function App() {
     return <AuthPage mode={route.mode} reason={authReason} onSignedIn={onSignedIn} />;
   }
 
-  if (route.page === "ask") {
-    if (!user) return <div className="page-loading">Checking your session…</div>;
+  const footer = (
+    <footer className="footer">
+      <div className="footer-inner">
+        <div className="footer-left">
+          <span className="brand">
+            <BrandMark />
+            Scholar
+          </span>
+          <span className="footer-credit">
+            Made with <span className="heart" aria-label="love">♥</span> by Claude and Ritesh
+          </span>
+        </div>
+        <span className="footer-theme">
+          <span className="addr">theme</span> Research Paper Modern Dark
+        </span>
+        <div className="footer-right">
+          <span className="footer-tag">Answers are only as good as the papers behind them.</span>
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => setFeedbackOpen(true)}>
+            Give feedback
+          </button>
+        </div>
+      </div>
+    </footer>
+  );
+  const feedback = <FeedbackDialog open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />;
+
+  if (user === undefined || (user === null && route.page !== "home")) {
+    return <div className="page-loading">Checking your session…</div>;
+  }
+
+  // Signed in: a dashboard with the sidebar. The landing page's hero, how it
+  // works and evaluation are for visitors only.
+  if (user) {
+    const ready = papers.filter((p) => p.status === "done");
+    let page;
+    if (route.page === "ask") {
+      page = <AskPanel papers={papers} initialFocusId={route.paper ?? undefined} />;
+    } else {
+      page = (
+        <main className="dash-page">
+          <div className="wrap">
+            {route.page === "papers" ? (
+              <>
+                <SectionTitle addr="0x02">your papers</SectionTitle>
+                <div className="library-grid">
+                  <IndexForm onAccepted={onAccepted} />
+                  <Library
+                    papers={papers.filter((p) => p.mine)}
+                    signedIn
+                    own
+                    onOpen={(id) => openAsk(id)}
+                    onFindRelated={() => openAsk()}
+                    onRemove={onRemove}
+                    onReview={setReviewId}
+                  />
+                </div>
+              </>
+            ) : route.page === "metrics" ? (
+              <>
+                <SectionTitle addr="0x03">metrics</SectionTitle>
+                {user.is_admin && <MetricsPanel />}
+              </>
+            ) : (
+              <>
+                <SectionTitle addr="0x01">library</SectionTitle>
+                <Library
+                  papers={ready}
+                  signedIn
+                  onOpen={(id) => openAsk(id)}
+                  onFindRelated={() => openAsk()}
+                  onRemove={onRemove}
+                  onReview={setReviewId}
+                  search={<SearchPanel papers={ready} onAskPaper={(id) => openAsk(id)} />}
+                />
+              </>
+            )}
+          </div>
+          {footer}
+        </main>
+      );
+    }
     return (
-      <>
-        <AskPanel papers={papers} initialFocusId={route.paper ?? undefined} onBack={() => navigate("/#library")} />
+      <div className={`dash${collapsed ? " collapsed" : ""}`}>
+        <Sidebar
+          user={user}
+          page={route.page}
+          collapsed={collapsed}
+          onToggle={toggleSidebar}
+          onFeedback={() => setFeedbackOpen(true)}
+          onSignOut={() => void onSignOut()}
+        />
+        <div className="dash-main">{page}</div>
+        {feedback}
         {review}
-      </>
+      </div>
     );
   }
 
@@ -208,32 +321,12 @@ export default function App() {
             <nav className="nav-mod nav-mod-links nav-links" aria-label="Main">
               <a href="#how">~/how-it-works</a>
               <a href="#library">~/library</a>
-              {user && <a href="#search">~/search</a>}
               <a href="#evaluation">~/evaluation</a>
-              {user?.is_admin && <a href="#metrics">~/metrics</a>}
             </nav>
             <div className="nav-mod nav-mod-cta">
-              {user ? (
-                <>
-                  <span className="nav-user" title={user.email}>{user.username}</span>
-                  <button className="btn-text nav-signout" type="button" onClick={() => void onSignOut()}>
-                    sign out
-                  </button>
-                  <button
-                    className="btn btn-primary btn-sm"
-                    type="button"
-                    onClick={() => openAsk()}
-                    disabled={ready === 0}
-                    title={ready === 0 ? "Add a paper first" : undefined}
-                  >
-                    Ask your papers
-                  </button>
-                </>
-              ) : (
-                <Link className="btn btn-primary btn-sm" to={signInPath("/ask")}>
-                  Sign in
-                </Link>
-              )}
+              <Link className="btn btn-primary btn-sm" to={signInPath("/")}>
+                Sign in
+              </Link>
             </div>
           </div>
         </div>
@@ -254,29 +347,12 @@ export default function App() {
                 every claim with the passage it came from.
               </p>
               <div className="hero-actions">
-                {!user ? (
-                  <>
-                    <a className="btn btn-primary" href="#library">
-                      Explore the library
-                    </a>
-                    <Link className="btn btn-quiet" to={signInPath("/ask", "signup")}>
-                      Create an account
-                    </Link>
-                  </>
-                ) : ready > 0 ? (
-                  <>
-                    <button className="btn btn-primary" type="button" onClick={() => openAsk()}>
-                      Ask your papers
-                    </button>
-                    <a className="btn btn-quiet" href="#add">
-                      Add a paper
-                    </a>
-                  </>
-                ) : (
-                  <a className="btn btn-primary" href="#add">
-                    Add your first paper
-                  </a>
-                )}
+                <a className="btn btn-primary" href="#library">
+                  Explore the library
+                </a>
+                <Link className="btn btn-quiet" to={signInPath("/", "signup")}>
+                  Create an account
+                </Link>
               </div>
               <p className="hero-note">
                 {ready > 0
@@ -300,78 +376,28 @@ export default function App() {
           <span className="watermark" aria-hidden="true">0x02</span>
           <div className="wrap">
             <SectionTitle addr="0x02">library</SectionTitle>
-            <div className={user ? "library-grid" : undefined}>
-              {user && <IndexForm onAccepted={onAccepted} />}
-              <Library
-                papers={papers}
-                signedIn={Boolean(user)}
-                onOpen={(id) => openAsk(id)}
-                onFindRelated={() => openAsk()}
-                onRemove={onRemove}
-                onReview={setReviewId}
-              />
-            </div>
+            <Library
+              papers={papers}
+              signedIn={false}
+              onOpen={(id) => openAsk(id)}
+              onFindRelated={() => openAsk()}
+              onRemove={onRemove}
+              onReview={setReviewId}
+            />
           </div>
         </section>
 
-        {user && (
-          <section className="section" id="search">
-            <span className="watermark" aria-hidden="true">0x03</span>
-            <div className="wrap">
-              <SectionTitle addr="0x03">semantic search</SectionTitle>
-              <SearchPanel papers={papers} onAskPaper={(id) => openAsk(id)} />
-            </div>
-          </section>
-        )}
-
         <section className="section" id="evaluation">
-          <span className="watermark" aria-hidden="true">0x04</span>
+          <span className="watermark" aria-hidden="true">0x03</span>
           <div className="wrap">
-            <SectionTitle addr="0x04">evaluation</SectionTitle>
+            <SectionTitle addr="0x03">evaluation</SectionTitle>
             <EvalResults />
           </div>
         </section>
-
-        {user?.is_admin && (
-          <section className="section" id="metrics">
-            <span className="watermark" aria-hidden="true">0x05</span>
-            <div className="wrap">
-              <SectionTitle addr="0x05">metrics</SectionTitle>
-              <MetricsPanel />
-            </div>
-          </section>
-        )}
       </main>
 
-      <footer className="footer">
-        <div className="footer-inner">
-          <div className="footer-left">
-            <span className="brand">
-              <BrandMark />
-              Scholar
-            </span>
-            <span className="footer-credit">
-              Made with <span className="heart" aria-label="love">♥</span> by Claude and Ritesh
-            </span>
-          </div>
-          <span className="footer-theme">
-            <span className="addr">theme</span> Research Paper Modern Dark
-          </span>
-          <div className="footer-right">
-            <span className="footer-tag">Answers are only as good as the papers behind them.</span>
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              onClick={() => setFeedbackOpen(true)}
-            >
-              Give feedback
-            </button>
-          </div>
-        </div>
-      </footer>
-
-      <FeedbackDialog open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
-      {review}
+      {footer}
+      {feedback}
     </div>
   );
 }

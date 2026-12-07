@@ -1,14 +1,12 @@
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties, FormEvent, KeyboardEvent, ReactNode } from "react";
-import { getModels, streamAskQuestion } from "../api";
+import { clearHistory, getHistory, getModels, streamAskQuestion } from "../api";
 import type { ModelInfo, Paper, Source, Step, Turn } from "../types";
-import BrandMark from "./BrandMark";
 import Markdown from "./Markdown";
 
 interface Props {
   papers: Paper[];
   initialFocusId?: string;
-  onBack: () => void;
 }
 
 const EXCERPT_PREVIEW = 260;
@@ -321,7 +319,7 @@ const TurnRow = memo(function TurnRow({ turn, n, live, canAsk, linked, onHover, 
 });
 
 
-export default function AskPanel({ papers, initialFocusId, onBack }: Props) {
+export default function AskPanel({ papers, initialFocusId }: Props) {
   // One paper, or null for library mode (help finding papers).
   const [selected, setSelected] = useState<string | null>(initialFocusId ?? null);
   const [question, setQuestion] = useState("");
@@ -329,6 +327,7 @@ export default function AskPanel({ papers, initialFocusId, onBack }: Props) {
   const [busy, setBusy] = useState(false);
   const [models, setModels] = useState<ModelInfo | null>(null);
   const [linked, setLinked] = useState<string | null>(null);
+  const [clearArmed, setClearArmed] = useState(false);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -338,9 +337,40 @@ export default function AskPanel({ papers, initialFocusId, onBack }: Props) {
   const canAsk = !busy;
 
   // A paper removed or not ready any more falls back to library mode.
+  // Not before the list has loaded, or a link to a paper would lose it.
+  const listLoading = papers.length === 0;
   useEffect(() => {
-    if (selected && !selectedPaper) setSelected(null);
-  }, [selected, selectedPaper]);
+    if (selected && !listLoading && !selectedPaper) setSelected(null);
+  }, [selected, listLoading, selectedPaper]);
+
+  // Each paper (and library mode) has its own saved conversation.
+  const historyKey = selectedPaper?.paper_id ?? null;
+  const waitForList = selected !== null && listLoading;
+  useEffect(() => {
+    if (waitForList) return;
+    const c = new AbortController();
+    setTurns([]);
+    setClearArmed(false);
+    // Keep anything asked while the history was loading.
+    getHistory(historyKey, c.signal)
+      .then((saved) => setTurns((prev) => [...saved, ...prev]))
+      .catch(() => {});
+    return () => c.abort();
+  }, [historyKey, waitForList]);
+
+  async function onClear() {
+    if (!clearArmed) {
+      setClearArmed(true);
+      return;
+    }
+    setClearArmed(false);
+    try {
+      await clearHistory(historyKey);
+      setTurns([]);
+    } catch {
+      // the turns stay on screen, which shows nothing was cleared
+    }
+  }
 
   useEffect(() => {
     const c = new AbortController();
@@ -471,22 +501,8 @@ export default function AskPanel({ papers, initialFocusId, onBack }: Props) {
 
   return (
     <div className="ask-page">
-      {/* The top bar: three separate modules. */}
+      {/* The top bar: what to ask, and the models. */}
       <header className="polybar">
-        <div className="mod mod-brand">
-          <button className="mod-back" onClick={onBack} type="button" aria-label="Back to library">
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path d="M10 3.5 5.5 8l4.5 4.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            library
-          </button>
-          <span className="mod-sep" aria-hidden="true" />
-          <span className="brand">
-            <BrandMark />
-            Scholar
-          </span>
-        </div>
-
         <div className="mod mod-papers" role="radiogroup" aria-label="What to ask">
           <span className="mod-label">ask</span>
           <div className="chips">
@@ -555,7 +571,19 @@ export default function AskPanel({ papers, initialFocusId, onBack }: Props) {
         </div>
         <div className="col-head conv">
           <span><span className="addr">0x02</span>conversation</span>
-          <span>{selectedPaper ? "one paper" : `library, ${donePapers.length} paper${donePapers.length === 1 ? "" : "s"}`}</span>
+          <span className="conv-meta">
+            {selectedPaper ? "one paper" : `library, ${donePapers.length} paper${donePapers.length === 1 ? "" : "s"}`}
+            {turns.length > 0 && !busy && (
+              <button
+                type="button"
+                className={`btn-text${clearArmed ? " danger" : ""}`}
+                onClick={() => void onClear()}
+                onBlur={() => setClearArmed(false)}
+              >
+                {clearArmed ? "confirm clear" : "clear chat"}
+              </button>
+            )}
+          </span>
         </div>
       </div>
 

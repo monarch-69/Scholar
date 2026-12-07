@@ -2,20 +2,23 @@ import { useEffect, useState } from "react";
 import type { AnchorHTMLAttributes, MouseEvent } from "react";
 import { createElement } from "react";
 
-// Three pages, each with its own address so links, refresh and the back
-// button all work:  /  (home)   /signin   /ask?paper=<id>
+// Each page has its own address so links, refresh and the back button all
+// work:  /  (landing, or the library once signed in)   /signin
+//        /ask?paper=<id>   /papers   /metrics
 
 export type Route =
   | { page: "home" }
   | { page: "signin"; next: string; mode: "signin" | "signup" }
-  | { page: "ask"; paper: string | null };
+  | { page: "ask"; paper: string | null }
+  | { page: "papers" }
+  | { page: "metrics" };
 
 const CHANGE = "scholar:navigate";
 
 /** Only paths on this site may be used after sign-in, so a crafted link
  *  can't send someone to another site ("//evil.example" or "/\\evil"). */
 export function safeNext(next: string | null | undefined): string {
-  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return "/ask";
+  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return "/";
   return next;
 }
 
@@ -26,6 +29,7 @@ function parse(): Route {
     return { page: "signin", next: safeNext(q.get("next")), mode: q.get("mode") === "signup" ? "signup" : "signin" };
   }
   if (pathname === "/ask") return { page: "ask", paper: q.get("paper") };
+  if (pathname === "/papers" || pathname === "/metrics") return { page: pathname.slice(1) as "papers" | "metrics" };
   return { page: "home" };
 }
 

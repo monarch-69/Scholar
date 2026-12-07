@@ -11,7 +11,7 @@ router = APIRouter(tags=["metrics"])
 
 
 class VisitBody(BaseModel):
-    view: Literal["home", "ask", "signin"]
+    view: Literal["home", "ask", "signin", "papers", "metrics"]
     referrer: Annotated[str, StringConstraints(max_length=500)] | None = None
 
 

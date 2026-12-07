@@ -8,6 +8,7 @@ import type {
   SearchHit,
   Source,
   Step,
+  Turn,
   User,
 } from "./types";
 
@@ -51,6 +52,10 @@ const ROUTES = {
   library: `${API_BASE}/library`,
   /** POST { summary }. The uploader accepts a paper's summary. */
   summary: (paperId: string) => `${API_BASE}/research/${encodeURIComponent(paperId)}/summary`,
+
+  /** GET (?paper_id=) your saved turns; DELETE clears them. No id = library mode. */
+  history: (paperId: string | null) =>
+    `${API_BASE}/research/history${paperId ? `?paper_id=${encodeURIComponent(paperId)}` : ""}`,
 
   /** GET ?days=N. Admins only. */
   adminMetrics: (days: number) => `${API_BASE}/admin/metrics?days=${days}`,
@@ -215,6 +220,7 @@ interface ServerPaper {
   chunks?: number | null;
   error?: string | null;
   can_remove?: boolean;
+  mine?: boolean;
 }
 
 /** The library as the signed-in user sees it, loaded once after sign-in. */
@@ -231,6 +237,7 @@ export async function getAllPapers(signal?: AbortSignal): Promise<Paper[]> {
     chunks: p.chunks ?? undefined,
     error: p.error ?? undefined,
     can_remove: p.can_remove ?? false,
+    mine: p.mine ?? false,
     // The server fails papers that a restart cut off, so anything still
     // indexing here really is in progress. Give it the full polling window.
     submitted_at: Date.now(),
@@ -241,7 +248,7 @@ export async function getAllPapers(signal?: AbortSignal): Promise<Paper[]> {
 export async function getPublicLibrary(signal?: AbortSignal): Promise<Paper[]> {
   const res = await fetch(ROUTES.library, { ...WITH_COOKIE, signal });
   if (!res.ok) throw await readError(res);
-  const list = (await res.json()) as Omit<ServerPaper, "status" | "chunks" | "error" | "can_remove">[];
+  const list = (await res.json()) as Omit<ServerPaper, "status" | "chunks" | "error" | "can_remove" | "mine">[];
   return list.map((p) => ({
     paper_id: p.paper_id,
     paper_title: p.paper_title,
@@ -361,6 +368,28 @@ export async function searchPassages(
   return ((await res.json()) as { results: SearchHit[] }).results;
 }
 
+/** Your earlier questions and answers about one paper (or library mode). */
+export async function getHistory(paperId: string | null, signal?: AbortSignal): Promise<Turn[]> {
+  const res = await fetch(ROUTES.history(paperId), { ...WITH_COOKIE, signal });
+  if (!res.ok) throw await readError(res);
+  const data = (await res.json()) as { turns: { question: string; answer: string; sources: Source[]; model: string | null; at: string }[] };
+  return data.turns.map((t, i) => ({
+    id: `h-${t.at}-${i}`,
+    question: t.question,
+    paperId,
+    steps: [],
+    answer: t.answer,
+    sources: t.sources,
+    model: t.model,
+    error: null,
+  }));
+}
+
+export async function clearHistory(paperId: string | null): Promise<void> {
+  const res = await fetch(ROUTES.history(paperId), { ...WITH_COOKIE, method: "DELETE" });
+  if (!res.ok) throw await readError(res);
+}
+
 export async function removePaper(paperId: string): Promise<void> {
   const res = await fetch(ROUTES.paper(paperId), { ...WITH_COOKIE, method: "DELETE" });
   if (!res.ok && res.status !== 404) throw await readError(res);
@@ -409,7 +438,7 @@ export async function getMe(signal?: AbortSignal): Promise<User | null> {
 }
 
 /** Counts one page view. Failures don't matter here, so they are ignored. */
-export function recordVisit(view: "home" | "ask" | "signin"): void {
+export function recordVisit(view: "home" | "ask" | "signin" | "papers" | "metrics"): void {
   void fetch(ROUTES.visit, {
     ...WITH_COOKIE,
     method: "POST",

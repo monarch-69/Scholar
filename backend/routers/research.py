@@ -18,6 +18,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.prebuilt import create_react_agent
 from psycopg import AsyncConnection
 from psycopg.errors import UniqueViolation
+from psycopg.types.json import Jsonb
 from uuid_utils import uuid7
 
 from agent import TOOL_LABELS, PaperInfo, PassageRegistry, build_sources, extract_token, make_tools, system_prompt
@@ -54,6 +55,9 @@ _AUTH_MSG = "The AI service rejected the API key. Check GOOGLE_API_KEY on the se
 _MODEL_GONE_MSG = "The AI model isn't available. Check GEMINI_PRIMARY_MODEL and GEMINI_FALLBACK_MODEL on the server."
 _GENERIC_MSG = "Something went wrong while answering. Please try again."
 _SEARCH_DOWN_MSG = "The search service is unavailable right now. Please try again in a minute."
+
+# Saved turns per person per paper (or library mode); older ones are dropped.
+HISTORY_KEEP = 50
 
 _BUSY_WORDS = ("503", "unavailable", "high demand", "overloaded", "timed out", "timeout")
 _QUOTA_WORDS = ("429", "resource_exhausted", "quota", "rate limit")
@@ -147,6 +151,27 @@ async def _ready_paper(request: Request, catalog: list[PaperInfo], paper_id: str
 
 def _owner(state, user: User) -> bool:
     return state is not None and state[3] is not None and str(state[3]) == user.user_id
+
+
+async def _save_turn(app, user_id: str, paper_id: str | None, question: str, answer: str,
+                     sources: list, model: str | None) -> None:
+    """Keep the turn for its owner. A failure only loses the history entry."""
+    try:
+        async with app.state.meta_db.connection() as conn:
+            await conn.execute(
+                "INSERT INTO chat_turns (user_id, paper_id, question, answer, sources, model) VALUES (%s, %s, %s, %s, %s, %s)",
+                (user_id, paper_id, question, answer, Jsonb(sources), model),
+            )
+            await conn.execute(
+                """
+                DELETE FROM chat_turns WHERE user_id = %s AND paper_id IS NOT DISTINCT FROM %s::uuid
+                  AND id NOT IN (SELECT id FROM chat_turns WHERE user_id = %s AND paper_id IS NOT DISTINCT FROM %s::uuid
+                                 ORDER BY id DESC LIMIT %s)
+                """,
+                (user_id, paper_id, user_id, paper_id, HISTORY_KEEP),
+            )
+    except Exception:
+        logger.exception("Could not save a chat turn")
 
 
 # Models
@@ -255,9 +280,44 @@ async def list_papers(connection: Connection, user: CurrentUser) -> list[dict]:
             "chunks": row[5],
             "error": row[6],
             "can_remove": admin or (row[7] is not None and str(row[7]) == user.user_id),
+            "mine": row[7] is not None and str(row[7]) == user.user_id,
         }
         for row in rows
     ]
+
+
+# Conversation history. Defined before "/{paper_id}" so "history" isn't
+# read as a paper id. Each person only ever sees their own turns.
+
+@router.get("/history")
+async def get_history(connection: Connection, user: CurrentUser, paper_id: str | None = None) -> dict:
+    pid = _check_uuid(paper_id) if paper_id else None
+    async with connection.cursor() as cursor:
+        await cursor.execute(
+            """
+            SELECT question, answer, sources, model, at FROM chat_turns
+            WHERE user_id = %s AND paper_id IS NOT DISTINCT FROM %s::uuid
+            ORDER BY id DESC LIMIT %s
+            """,
+            (user.user_id, pid, HISTORY_KEEP),
+        )
+        rows = await cursor.fetchall()
+    turns = [
+        {"question": r[0], "answer": r[1], "sources": r[2], "model": r[3], "at": r[4].isoformat()}
+        for r in reversed(rows)
+    ]
+    return {"paper_id": pid, "turns": turns}
+
+
+@router.delete("/history", status_code=204)
+async def clear_history(connection: Connection, user: CurrentUser, paper_id: str | None = None) -> Response:
+    pid = _check_uuid(paper_id) if paper_id else None
+    await connection.execute(
+        "DELETE FROM chat_turns WHERE user_id = %s AND paper_id IS NOT DISTINCT FROM %s::uuid",
+        (user.user_id, pid),
+    )
+    await connection.commit()
+    return Response(status_code=204)
 
 
 # One paper's status
@@ -388,6 +448,7 @@ async def ask_papers(request: Request, body: AskRequest, user: CurrentUser) -> S
     paper = await _ready_paper(request, catalog, body.paper_id) if body.paper_id is not None else None
     cache: SemanticCache = app.state.semantic_cache
     scope = frozenset({paper.paper_id}) if paper else LIBRARY_SCOPE
+    paper_id = paper.paper_id if paper else None
 
     # This is also the first call to the embedding model, so if Ollama is
     # down the user gets a clear 503 instead of a bare 500.
@@ -402,6 +463,7 @@ async def ask_papers(request: Request, body: AskRequest, user: CurrentUser) -> S
 
         async def cached_stream():
             yield _sse("token", cached_answer)
+            await _save_turn(app, user.user_id, paper_id, body.question, cached_answer, cached_sources, "cache")
             yield _sse("done", {"sources": cached_sources, "model": "cache"})
 
         return StreamingResponse(cached_stream(), media_type="text/event-stream", headers=_SSE_HEADERS)
@@ -465,6 +527,7 @@ async def ask_papers(request: Request, body: AskRequest, user: CurrentUser) -> S
             yield _sse("error", _friendly_error(last_exc))
         elif answer:
             cache.store(question_vec, scope, answer, sources)
+            await _save_turn(app, user.user_id, paper_id, body.question, answer, sources, used_model)
         metrics.record("ask", user_id=user.user_id, value=time.monotonic() - started,
                        detail=used_model if last_exc is None else "error")
         # Always end with "done", so the browser leaves its busy state.

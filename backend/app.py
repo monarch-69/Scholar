@@ -203,6 +203,10 @@ async def security_middleware(request: Request, call_next):
     renew = getattr(request.state, "renew_session", None)
     if renew:
         set_session_cookie(response, renew)
+    # A 304 has no content type; the browser merges its headers into the
+    # cached page, so the API's CSP here would blank the page on reload.
+    if response.status_code == 304:
+        return response
 
     is_api = not response.headers.get("content-type", "").startswith("text/html")
     h = response.headers
@@ -243,7 +247,7 @@ def greetings() -> dict:
 
 
 # Pages of the single-page app; they have no file of their own.
-_PAGES = {"signin", "ask"}
+_PAGES = {"signin", "ask", "papers", "metrics"}
 
 
 class SiteFiles(StaticFiles):

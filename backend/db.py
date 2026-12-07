@@ -72,6 +72,19 @@ CREATE TABLE IF NOT EXISTS app_metric_salts (
     day   DATE PRIMARY KEY,
     salt  TEXT NOT NULL
 );
+
+-- One question and its answer. paper_id NULL means library mode.
+CREATE TABLE IF NOT EXISTS chat_turns (
+    id        BIGSERIAL PRIMARY KEY,
+    user_id   UUID NOT NULL REFERENCES app_users(user_id) ON DELETE CASCADE,
+    paper_id  UUID REFERENCES paper_store(paper_id) ON DELETE CASCADE,
+    at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+    question  TEXT NOT NULL,
+    answer    TEXT NOT NULL,
+    sources   JSONB NOT NULL DEFAULT '[]',
+    model     TEXT
+);
+CREATE INDEX IF NOT EXISTS chat_turns_user_paper ON chat_turns (user_id, paper_id, id);
 """
 
 # The same PDF can't be in the library twice unless the earlier upload
@@ -93,7 +106,7 @@ DECLARE
     t text;
     r text;
 BEGIN
-    FOREACH t IN ARRAY ARRAY['paper_store', 'app_users', 'app_sessions', 'app_events', 'app_metric_salts'] LOOP
+    FOREACH t IN ARRAY ARRAY['paper_store', 'app_users', 'app_sessions', 'app_events', 'app_metric_salts', 'chat_turns'] LOOP
         EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
         FOREACH r IN ARRAY ARRAY['anon', 'authenticated'] LOOP
             IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
