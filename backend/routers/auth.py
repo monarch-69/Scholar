@@ -1,4 +1,5 @@
 """Sign up, sign in, sign out, and "who am I"."""
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Request, Response
@@ -42,8 +43,8 @@ class LoginBody(BaseModel):
     password: Annotated[str, StringConstraints(min_length=1, max_length=256)]
 
 
-def _user_json(username: str, email: str) -> dict:
-    return {"user": {"username": username, "email": email,
+def _user_json(username: str, email: str, joined: datetime) -> dict:
+    return {"user": {"username": username, "email": email, "joined": joined.isoformat(),
                      "is_admin": is_admin_name(username)}}
 
 
@@ -68,6 +69,10 @@ async def signup(body: SignupBody, request: Request, response: Response) -> dict
     error = validate_signup(body.username, body.email, body.password)
     if error:
         raise HTTPException(status_code=422, detail=error)
+    # An admin name is only listed after its account exists, so a free one
+    # here means someone else is trying to take it.
+    if is_admin_name(body.username):
+        raise HTTPException(status_code=409, detail="That username or email is already registered.")
     user_id = str(uuid7())
     email = body.email.lower()
     active_users.admit(user_id)        # a full Scholar can't take new sign-ups either
@@ -82,7 +87,7 @@ async def signup(body: SignupBody, request: Request, response: Response) -> dict
         raise HTTPException(status_code=409, detail="That username or email is already registered.") from None
     await _open_session(request, response, user_id)
     request.app.state.metrics.record("signup", user_id=user_id)
-    return _user_json(body.username, email)
+    return _user_json(body.username, email, datetime.now(UTC))
 
 
 @router.post("/login")
@@ -93,7 +98,7 @@ async def login(body: LoginBody, request: Request, response: Response) -> dict:
     async with request.app.state.meta_db.connection() as conn, conn.cursor() as cur:
         await cur.execute(
             """
-            SELECT user_id, username, email, password_hash, locked_until > now()
+            SELECT user_id, username, email, password_hash, locked_until > now(), created_at
             FROM app_users WHERE lower(username) = %s OR lower(email) = %s
             """,
             (ident, ident),
@@ -135,7 +140,7 @@ async def login(body: LoginBody, request: Request, response: Response) -> dict:
         )
     await _open_session(request, response, user_id)
     metrics.record("login", user_id=user_id)
-    return _user_json(row[1], row[2])
+    return _user_json(row[1], row[2], row[5])
 
 
 @router.post("/logout", status_code=204)
@@ -162,4 +167,4 @@ async def me(request: Request) -> dict:
     if user is None:
         return {"user": None}
     active_users.admit(user.user_id)
-    return _user_json(user.username, user.email)
+    return _user_json(user.username, user.email, user.joined)

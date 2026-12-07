@@ -1039,15 +1039,17 @@ kbd { font-family: var(--mono); font-size: 10px; padding: 0 4px; border: 1px sol
 
 /* The sidebar floats like the landing page's nav modules: 24px from the
    left, 80% of the height, and as wide as the Scholar module (132px). */
-.dash { --side-w: 132px; --side-x: 24px; min-height: 100vh; min-height: 100dvh; background: var(--grad); }
+.dash { --side-w: 132px; --side-x: 24px; --dash-top: 44px; min-height: 100vh; min-height: 100dvh; background: var(--grad); }
 .dash.collapsed { --side-w: 56px; }
 /* Room for the collapsed rail only: expanding opens over the page, nothing moves. */
 .dash-main { margin-left: calc(var(--side-x) + 56px); min-width: 0; }
 .dash-page { min-height: 100dvh; display: flex; flex-direction: column; }
-.dash-page > .wrap { flex: 1; width: 100%; padding-top: 44px; padding-bottom: 72px; }
+.dash-page > .wrap { flex: 1; width: 100%; padding-top: var(--dash-top); padding-bottom: 72px; }
+/* The footer runs the full width, under the rail's column too. */
+.dash-page .footer { margin-left: calc(-1 * (var(--side-x) + 56px)); }
 
 .side {
-  position: fixed; top: 10vh; left: var(--side-x); z-index: 40;
+  position: fixed; top: var(--dash-top); left: var(--side-x); z-index: 40;
   width: var(--side-w); height: 80vh;
   display: flex; flex-direction: column; gap: 12px;
   padding: 0 6px 6px;
@@ -1057,14 +1059,21 @@ kbd { font-family: var(--mono); font-size: 10px; padding: 0 4px; border: 1px sol
 }
 .side-brand { justify-content: center; height: 56px; flex: none; margin: 0 -6px; border-bottom: 1px solid var(--border); }
 
-.side-user { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 2px; }
+.side-user {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 4px;
+  background: none; border: none; border-radius: 6px; color: inherit; text-align: left;
+}
+.side-user:hover { background: var(--paper-3); }
 .side-avatar {
   display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 50%;
   background: var(--white); color: #181818; font-family: var(--mono); font-size: 12.5px; font-weight: 600;
 }
-.side-who { display: flex; flex-direction: column; min-width: 0; font-family: var(--mono); line-height: 1.35; }
-.side-who b { font-size: 12px; font-weight: 500; color: var(--white); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.side-who span { font-size: 10.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-who { min-width: 0; font-family: var(--mono); font-size: 12px; font-weight: 500; color: var(--white); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.account-dialog { width: min(420px, 100%); }
+.account-rows { display: grid; grid-template-columns: auto 1fr; gap: 12px 20px; margin: 20px 0 4px; }
+.account-rows dt { font-family: var(--mono); font-size: 12px; color: var(--muted); padding-top: 3px; }
+.account-rows dd { margin: 0; font-size: 16px; color: var(--white); overflow-wrap: anywhere; }
 
 .side-nav { display: flex; flex-direction: column; gap: 2px; }
 .side-foot { display: flex; flex-direction: column; gap: 2px; margin-top: auto; padding-top: 6px; border-top: 1px solid var(--border); }
@@ -1137,8 +1146,7 @@ kbd { font-family: var(--mono); font-size: 10px; padding: 0 4px; border: 1px sol
   .mcharts, .mlists { grid-template-columns: 1fr; }
 
   .ask-page, .dash .ask-page { padding: 8px; gap: 8px; }
-  .dash-page > .wrap { padding-top: 28px; }
-  .dash { --side-x: 8px; }
+  .dash { --side-x: 8px; --dash-top: 28px; }
   .polybar { flex-wrap: wrap; height: auto; }
   .polybar .mod { height: 42px; }
   .mod-papers { order: 3; flex-basis: 100%; }

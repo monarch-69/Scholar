@@ -440,6 +440,7 @@ async def ask_papers(request: Request, body: AskRequest, user: CurrentUser) -> S
     if not body.question.strip():
         raise HTTPException(status_code=422, detail="question must not be empty.")
     limiter.check("ask", user.user_id)
+    limiter.check("ask_all", "all")
     started = time.monotonic()
     app = request.app
     metrics = app.state.metrics

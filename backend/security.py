@@ -223,6 +223,8 @@ def _rule(setting: str, default: str) -> list[tuple[int, int]]:
 
 limiter = RateLimiter({
     "ask": _rule("RATE_ASK", "12/60,300/86400"),
+    # Everyone together: caps what a crowd of new accounts can spend on the AI model.
+    "ask_all": _rule("RATE_ASK_ALL", "3000/86400"),
     "search": _rule("RATE_SEARCH", "30/60,1000/86400"),
     "index": _rule("RATE_INDEX", "5/3600,20/86400"),
     "login_ip": _rule("RATE_LOGIN_IP", "20/900"),
@@ -279,6 +281,7 @@ class User:
     user_id: str
     username: str
     email: str
+    joined: datetime | None = None
 
 
 async def lookup_session(request: Request) -> User | None:
@@ -295,7 +298,7 @@ async def lookup_session(request: Request) -> User | None:
     async with request.app.state.meta_db.connection() as conn, conn.cursor() as cur:
         await cur.execute(
             """
-            SELECT u.user_id, u.username, u.email, s.last_seen
+            SELECT u.user_id, u.username, u.email, s.last_seen, u.created_at
             FROM app_sessions s JOIN app_users u ON u.user_id = s.user_id
             WHERE s.token_hash = %s AND s.expires_at > now()
             """,
@@ -310,7 +313,7 @@ async def lookup_session(request: Request) -> User | None:
                 (session_expiry(), digest),
             )
             request.state.renew_session = token
-    return User(str(row[0]), row[1], row[2])
+    return User(str(row[0]), row[1], row[2], row[4])
 
 
 def is_admin_name(username: str) -> bool:

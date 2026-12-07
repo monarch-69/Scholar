@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import AccountDialog from "./components/AccountDialog";
 import AskPanel from "./components/AskPanel";
 import AuthPage from "./components/AuthPage";
 import BrandMark from "./components/BrandMark";
@@ -51,6 +52,7 @@ export default function App() {
   const route = useRoute();
   const [papers, setPapers] = useState<Paper[]>([]);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
   const [navSplit, setNavSplit] = useState(false);
   // undefined while checking the session cookie, null when signed out.
   const [user, setUser] = useState<User | null | undefined>(undefined);
@@ -295,9 +297,11 @@ export default function App() {
           onToggle={toggleSidebar}
           onFeedback={() => setFeedbackOpen(true)}
           onSignOut={() => void onSignOut()}
+          onAccount={() => setAccountOpen(true)}
         />
         <div className="dash-main">{page}</div>
         {feedback}
+        {accountOpen && <AccountDialog user={user} onClose={() => setAccountOpen(false)} />}
         {review}
       </div>
     );

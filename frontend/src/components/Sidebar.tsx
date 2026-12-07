@@ -11,6 +11,7 @@ interface Props {
   onToggle: () => void;
   onFeedback: () => void;
   onSignOut: () => void;
+  onAccount: () => void;
 }
 
 const Icon = ({ children }: { children: ReactNode }) => (
@@ -33,7 +34,7 @@ const METRICS = { to: "/metrics", page: "metrics", label: "Metrics", icon: <path
 
 /** The signed-in navigation. Collapsed, it shows icons only; each label
  *  stays in the page for screen readers and shows as a tooltip on hover. */
-export default function Sidebar({ user, page, collapsed, onToggle, onFeedback, onSignOut }: Props) {
+export default function Sidebar({ user, page, collapsed, onToggle, onFeedback, onSignOut, onAccount }: Props) {
   const links = user.is_admin ? [...LINKS, METRICS] : LINKS;
   return (
     <aside className="side" aria-label="Sidebar">
@@ -42,13 +43,10 @@ export default function Sidebar({ user, page, collapsed, onToggle, onFeedback, o
         <span className="side-label">Scholar</span>
       </Link>
 
-      <div className="side-user" data-tip={user.username}>
+      <button type="button" className="side-user" onClick={onAccount} data-tip={user.username} aria-haspopup="dialog">
         <span className="side-avatar" aria-hidden="true">{user.username.slice(0, 1).toUpperCase()}</span>
-        <span className="side-label side-who">
-          <b>{user.username}</b>
-          <span>{user.email}</span>
-        </span>
-      </div>
+        <span className="side-label side-who">{user.username}</span>
+      </button>
 
       <nav className="side-nav" aria-label="Main">
         {links.map((l) => (

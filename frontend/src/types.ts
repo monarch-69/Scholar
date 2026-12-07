@@ -75,6 +75,8 @@ export interface User {
   email: string;
   /** Listed in ADMIN_USERS on the server: can see the metrics. */
   is_admin?: boolean;
+  /** When the account was made (ISO time). */
+  joined?: string;
 }
 
 /** One UTC day in the admin metrics. */

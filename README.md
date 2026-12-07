@@ -199,9 +199,10 @@ Check your changes with `npm run lint` and `npm run build`.
 1. Build the frontend: `cd frontend && npm ci && npm run build`. In production
    the backend serves `frontend/dist` itself, so the site and the API share one
    address and one set of security headers.
-2. In `backend/.env` set `SCHOLAR_ENV=production`, `CORS_ORIGINS=https://your.domain`,
-   `ADMIN_USERS=<your username>` and, behind Cloudflare Tunnel,
-   `TRUSTED_PROXY_HEADER=CF-Connecting-IP`.
+2. In `backend/.env` set `SCHOLAR_ENV=production`, `CORS_ORIGINS=https://your.domain`
+   and, behind Cloudflare Tunnel, `TRUSTED_PROXY_HEADER=CF-Connecting-IP`.
+   Sign up your own account, then add `ADMIN_USERS=<your username>` and restart.
+   Names in `ADMIN_USERS` can't be signed up, so nobody can claim one first.
 3. Run `backend/start-prod.sh` and point the tunnel at `http://127.0.0.1:8000`.
 
 ## Changing a paper's details in Postgres
@@ -225,7 +226,7 @@ but that isn't needed.
 
 ## Usage metrics
 
-Admins (users in `ADMIN_USERS`) get a **metrics** section on the home page:
+Admins (users in `ADMIN_USERS`) get a **Metrics** page in the sidebar:
 people active now, daily visitors, page views, sign-ups, questions, answer
 times, failed answers, searches, uploads, referring sites, and which model
 answered.

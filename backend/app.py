@@ -35,14 +35,9 @@ IS_PRODUCTION = os.getenv("SCHOLAR_ENV", "").lower() == "production"
 
 # Origins (besides this server itself) whose pages may call the API with the
 # session cookie. Comma-separated.
-CORS_ORIGINS = [
-    o.strip()
-    for o in (
-        os.getenv("CORS_ORIGINS")
-        or "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173"
-    ).split(",")
-    if o.strip()
-]
+# The local dev servers are allowed only outside production.
+_DEV_ORIGINS = "" if IS_PRODUCTION else "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173"
+CORS_ORIGINS = [o.strip() for o in (os.getenv("CORS_ORIGINS") or _DEV_ORIGINS).split(",") if o.strip()]
 
 # The built frontend. In production the API serves it too, so the site and
 # the API share one origin and one set of security headers.
