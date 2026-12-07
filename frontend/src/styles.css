@@ -1109,6 +1109,7 @@ kbd { font-family: var(--mono); font-size: 10px; padding: 0 4px; border: 1px sol
 }
 
 .lib-semantic { margin-top: 14px; }
+.lib-more { display: flex; margin: 22px auto 0; }
 .lib-semantic .search-panel { margin-top: 12px; }
 .conv-meta { display: inline-flex; align-items: center; gap: 14px; }
 

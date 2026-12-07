@@ -193,6 +193,12 @@ App opens at `http://localhost:5173`.
 
 If your backend is on a different port, set `VITE_API_BASE` in `frontend/.env`.
 
+Which address to open: with `start.sh` (development) use the Vite page,
+`http://localhost:5173`. With `start-prod.sh` the backend serves the built
+site itself, so open `http://127.0.0.1:8000` after `npm run build`; the Vite
+page is a different origin and production doesn't allow it (sign-in fails
+with "Can't reach the Scholar server") unless you add it to `CORS_ORIGINS`.
+
 Check your changes with `npm run lint` and `npm run build`.
 
 ## Deploying

@@ -403,12 +403,18 @@ export async function removePaper(paperId: string): Promise<void> {
 // Accounts
 
 async function postAuth<T = { user: User }>(url: string, body: object): Promise<T> {
-  const res = await fetch(url, {
-    ...WITH_COOKIE,
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      ...WITH_COOKIE,
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    // The browser's own text ("NetworkError…", "Failed to fetch") says nothing useful.
+    throw new ApiError("Can't reach the Scholar server. Check your connection and try again.", 0);
+  }
   if (!res.ok) {
     // A failed sign-in is a 401 too, but it is not an expired session,
     // so this doesn't go through readError's sign-out handler.

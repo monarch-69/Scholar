@@ -53,6 +53,8 @@ function RemoveButton({ paper, onRemove }: { paper: Paper; onRemove: Props["onRe
   );
 }
 
+const FIRST_CARDS = 10;
+
 function matches(p: Paper, words: string[]): boolean {
   const hay = `${p.paper_title} ${p.paper_authors ?? ""} ${p.paper_summary ?? ""}`.toLowerCase();
   return words.every((w) => hay.includes(w));
@@ -62,15 +64,17 @@ function matches(p: Paper, words: string[]): boolean {
  *  (indexing, waiting for your review, or failed) come first. */
 export default function Library({ papers, signedIn, onOpen, onFindRelated, onRemove, onReview, own, search }: Props) {
   const [filter, setFilter] = useState("");
+  const [showAll, setShowAll] = useState(false);
 
-  const { mine, ready } = useMemo(() => {
+  const { mine, ready, hidden } = useMemo(() => {
     const words = filter.toLowerCase().split(/\s+/).filter(Boolean);
     const shown = papers.filter((p) => matches(p, words));
-    return {
-      mine: shown.filter((p) => p.status !== "done"),
-      ready: shown.filter((p) => p.status === "done"),
-    };
-  }, [papers, filter]);
+    const mine = shown.filter((p) => p.status !== "done");
+    const ready = shown.filter((p) => p.status === "done");
+    // First FIRST_CARDS cards, then "Explore all". A filter always searches everything.
+    const room = showAll || words.length > 0 ? ready.length : Math.max(0, FIRST_CARDS - mine.length);
+    return { mine, ready: ready.slice(0, room), hidden: ready.length - Math.min(room, ready.length) };
+  }, [papers, filter, showAll]);
 
   const total = own ? papers.length : papers.filter((p) => p.status === "done").length;
 
@@ -217,6 +221,11 @@ export default function Library({ papers, signedIn, onOpen, onFindRelated, onRem
             </li>
           ))}
         </ul>
+      )}
+      {hidden > 0 && (
+        <button type="button" className="btn btn-quiet lib-more" onClick={() => setShowAll(true)}>
+          Explore all {total} papers
+        </button>
       )}
     </div>
   );
