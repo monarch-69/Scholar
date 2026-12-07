@@ -1039,18 +1039,19 @@ kbd { font-family: var(--mono); font-size: 10px; padding: 0 4px; border: 1px sol
 
 /* The sidebar floats like the landing page's nav modules: 24px from the
    left, 80% of the height, and as wide as the Scholar module (132px). */
-.dash { --side-w: 132px; display: flex; min-height: 100vh; min-height: 100dvh; background: var(--grad); }
+.dash { --side-w: 132px; --side-x: 24px; min-height: 100vh; min-height: 100dvh; background: var(--grad); }
 .dash.collapsed { --side-w: 56px; }
-.dash-main { flex: 1; min-width: 0; }
+/* Room for the collapsed rail only: expanding opens over the page, nothing moves. */
+.dash-main { margin-left: calc(var(--side-x) + 56px); min-width: 0; }
 .dash-page { min-height: 100dvh; display: flex; flex-direction: column; }
 .dash-page > .wrap { flex: 1; width: 100%; padding-top: 44px; padding-bottom: 72px; }
 
 .side {
-  position: sticky; top: 10vh; z-index: 20; flex: none; align-self: flex-start;
-  width: var(--side-w); height: 80vh; margin: 10vh 0 0 24px;
+  position: fixed; top: 10vh; left: var(--side-x); z-index: 40;
+  width: var(--side-w); height: 80vh;
   display: flex; flex-direction: column; gap: 12px;
   padding: 0 6px 6px;
-  background: rgba(24, 24, 24, 0.92); border: 1px solid var(--paper-edge); border-radius: 8px;
+  background: var(--paper); border: 1px solid var(--paper-edge); border-radius: 8px;
   box-shadow: var(--shadow-md);
   transition: width 0.2s var(--ease);
 }
@@ -1137,7 +1138,7 @@ kbd { font-family: var(--mono); font-size: 10px; padding: 0 4px; border: 1px sol
 
   .ask-page, .dash .ask-page { padding: 8px; gap: 8px; }
   .dash-page > .wrap { padding-top: 28px; }
-  .side { margin-left: 8px; }
+  .dash { --side-x: 8px; }
   .polybar { flex-wrap: wrap; height: auto; }
   .polybar .mod { height: 42px; }
   .mod-papers { order: 3; flex-basis: 100%; }

@@ -38,14 +38,13 @@ function SectionTitle({ addr, children }: { addr: string; children: string }) {
 const here = () => window.location.pathname + window.location.search;
 const SIDEBAR_KEY = "scholar.sidebar";
 
+// Collapsed unless opened before: open, it covers the left of the page.
 function startCollapsed(): boolean {
   try {
-    const saved = localStorage.getItem(SIDEBAR_KEY);
-    if (saved !== null) return saved === "collapsed";
+    return localStorage.getItem(SIDEBAR_KEY) !== "open";
   } catch {
-    // storage blocked: fall through to the screen-size default
+    return true; // storage blocked
   }
-  return window.innerWidth < 900;
 }
 
 export default function App() {
