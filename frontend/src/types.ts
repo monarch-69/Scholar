@@ -48,6 +48,8 @@ export interface IndexStatusResponse {
  *  (e.g. "P3"); `n` is the number shown to the reader. */
 export interface Source {
   ref: string;
+  /** Every label cited from this section; older saved answers lack it. */
+  refs?: string[];
   n: number;
   paper_id: string;
   paper_name: string;

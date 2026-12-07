@@ -635,7 +635,7 @@ button { cursor: pointer; }
 /* Ask page */
 
 .ask-page {
-  --refw: clamp(280px, 34%, 440px);
+  --refw: clamp(300px, 40%, 520px);
   --gap: 12px;
   --composer-h: 108px;
   height: 100vh; height: 100dvh;
@@ -744,7 +744,7 @@ button { cursor: pointer; }
 @keyframes ref-in { from { opacity: 0; transform: translateX(-14px); } }
 .ref-n { font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--amber); padding-top: 3px; }
 .ref-paper { font-family: var(--mono); font-size: 11.5px; color: var(--white); margin: 0 0 6px; }
-.ref-excerpt { font-size: 15px; line-height: 1.6; color: #cfcfcf; margin: 0; }
+.ref-excerpt { font-size: 15px; line-height: 1.6; color: #cfcfcf; margin: 0; white-space: pre-line; }
 .ref-excerpt mark {
   color: #fff;
   background-image: linear-gradient(var(--amber-wash), var(--amber-wash));
@@ -1037,57 +1037,50 @@ kbd { font-family: var(--mono); font-size: 10px; padding: 0 4px; border: 1px sol
 
 /* Dashboard (signed in): sidebar + page */
 
-.dash { --side-w: 248px; display: flex; min-height: 100vh; min-height: 100dvh; background: var(--grad); }
-.dash.collapsed { --side-w: 64px; }
+/* The sidebar floats like the landing page's nav modules: 24px from the
+   left, 80% of the height, and as wide as the Scholar module (132px). */
+.dash { --side-w: 132px; display: flex; min-height: 100vh; min-height: 100dvh; background: var(--grad); }
+.dash.collapsed { --side-w: 56px; }
 .dash-main { flex: 1; min-width: 0; }
 .dash-page { min-height: 100dvh; display: flex; flex-direction: column; }
 .dash-page > .wrap { flex: 1; width: 100%; padding-top: 44px; padding-bottom: 72px; }
 
 .side {
-  position: sticky; top: 0; z-index: 20; flex: none;
-  width: var(--side-w); height: 100vh; height: 100dvh;
-  display: flex; flex-direction: column; gap: 14px;
-  padding: 14px 10px;
-  background: var(--paper); border-right: 1px solid var(--paper-edge);
+  position: sticky; top: 10vh; z-index: 20; flex: none; align-self: flex-start;
+  width: var(--side-w); height: 80vh; margin: 10vh 0 0 24px;
+  display: flex; flex-direction: column; gap: 12px;
+  padding: 0 6px 6px;
+  background: rgba(24, 24, 24, 0.92); border: 1px solid var(--paper-edge); border-radius: 8px;
+  box-shadow: var(--shadow-md);
   transition: width 0.2s var(--ease);
 }
-.side-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 36px; padding-left: 8px; }
-.side-brand { font-size: 20px; min-width: 0; }
-.side-toggle {
-  display: grid; place-items: center; width: 34px; height: 34px; flex: none;
-  background: none; border: none; border-radius: 6px; color: var(--muted);
-}
-.side-toggle:hover { background: var(--paper-3); color: var(--white); }
+.side-brand { justify-content: center; height: 56px; flex: none; margin: 0 -6px; border-bottom: 1px solid var(--border); }
 
-.side-user {
-  display: flex; align-items: center; gap: 10px; min-width: 0;
-  padding: 10px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--paper-2);
-}
+.side-user { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 2px; }
 .side-avatar {
-  display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 50%;
-  background: var(--white); color: #181818; font-family: var(--mono); font-size: 13px; font-weight: 600;
+  display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 50%;
+  background: var(--white); color: #181818; font-family: var(--mono); font-size: 12.5px; font-weight: 600;
 }
 .side-who { display: flex; flex-direction: column; min-width: 0; font-family: var(--mono); line-height: 1.35; }
-.side-who b { font-size: 12.5px; font-weight: 500; color: var(--white); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.side-who span { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-who b { font-size: 12px; font-weight: 500; color: var(--white); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-who span { font-size: 10.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .side-nav { display: flex; flex-direction: column; gap: 2px; }
-.side-foot { display: flex; flex-direction: column; gap: 2px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border); }
+.side-foot { display: flex; flex-direction: column; gap: 2px; margin-top: auto; padding-top: 6px; border-top: 1px solid var(--border); }
 .side-item {
-  position: relative; display: flex; align-items: center; gap: 12px; width: 100%;
-  height: 38px; padding: 0 11px; border: none; border-radius: 6px; background: none;
-  font-family: var(--mono); font-size: 12.5px; color: var(--dim); text-align: left; white-space: nowrap;
+  position: relative; display: flex; align-items: center; gap: 9px; width: 100%;
+  height: 36px; padding: 0 8px; border: none; border-radius: 6px; background: none;
+  font-family: var(--mono); font-size: 12px; color: var(--dim); text-align: left; white-space: nowrap;
 }
 .side-item:hover { background: var(--paper-3); color: var(--white); }
 .side-item.on { background: var(--white); color: #181818; }
-.side-icon { flex: none; }
+.side-icon { flex: none; width: 16px; height: 16px; }
 
 /* Collapsed: icons only. Labels stay for screen readers. */
 .dash.collapsed .side-label {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
 }
-.dash.collapsed .side-top { flex-direction: column; padding-left: 0; }
-.dash.collapsed .side-user { justify-content: center; padding: 8px 0; border-color: transparent; background: none; }
+.dash.collapsed .side-user { justify-content: center; padding: 4px 0; }
 .dash.collapsed .side-item { justify-content: center; padding: 0; }
 .dash.collapsed [data-tip] { position: relative; }
 .dash.collapsed [data-tip]:hover::after,
@@ -1144,6 +1137,7 @@ kbd { font-family: var(--mono); font-size: 10px; padding: 0 4px; border: 1px sol
 
   .ask-page, .dash .ask-page { padding: 8px; gap: 8px; }
   .dash-page > .wrap { padding-top: 28px; }
+  .side { margin-left: 8px; }
   .polybar { flex-wrap: wrap; height: auto; }
   .polybar .mod { height: 42px; }
   .mod-papers { order: 3; flex-basis: 100%; }

@@ -143,22 +143,30 @@ def cited_labels(answer: str) -> list[str]:
 
 
 def build_sources(answer: str, registry: PassageRegistry) -> list[dict]:
-    """The passages the answer cited, numbered in citation order. Labels the
-    model invented (not given to it) are dropped."""
-    sources = []
+    """The passages the answer cited, numbered in citation order. Passages
+    from the same top-level section of a paper (3.1 and 3.2 both count as
+    "3 Method") become one source, in reading order. Labels the model
+    invented are dropped."""
+    groups: dict[tuple, list[tuple[str, Document]]] = {}
     for label in cited_labels(answer):
         doc = registry.passages.get(label)
-        if doc is None:
-            continue
-        m = doc.metadata
+        if doc is not None:
+            m = doc.metadata
+            top = (m.get("section_path") or m.get("section") or "").split(" › ")[0] or None
+            groups.setdefault((m.get("id", ""), top), []).append((label, doc))
+    sources = []
+    for (paper_id, section), items in groups.items():
+        docs = sorted((d for _, d in items), key=lambda d: (d.metadata.get("section_index") or 0, d.metadata.get("chunk") or 0))
+        pages = [d.metadata["page"] for d in docs if d.metadata.get("page")]
         sources.append({
-            "ref": label,
+            "ref": items[0][0],
+            "refs": [label for label, _ in items],
             "n": len(sources) + 1,
-            "paper_id": m.get("id", ""),
-            "paper_name": registry.title(doc),
-            "section": m.get("section_path") or m.get("section"),
-            "page": m.get("page"),
-            "excerpt": passage_text(doc),
+            "paper_id": paper_id,
+            "paper_name": registry.title(docs[0]),
+            "section": section,
+            "page": min(pages) if pages else None,
+            "excerpt": "\n\n".join(passage_text(d) for d in docs),
         })
     return sources
 

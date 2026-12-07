@@ -37,22 +37,10 @@ export default function Sidebar({ user, page, collapsed, onToggle, onFeedback, o
   const links = user.is_admin ? [...LINKS, METRICS] : LINKS;
   return (
     <aside className="side" aria-label="Sidebar">
-      <div className="side-top">
-        <Link className="brand side-brand" to="/" data-tip="Scholar">
-          <BrandMark />
-          <span className="side-label">Scholar</span>
-        </Link>
-        <button
-          type="button"
-          className="side-toggle"
-          onClick={onToggle}
-          aria-expanded={!collapsed}
-          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          data-tip={collapsed ? "Expand" : undefined}
-        >
-          <Icon><rect x="2.5" y="3.5" width="15" height="13" rx="2" /><path d="M7.5 3.5v13" /></Icon>
-        </button>
-      </div>
+      <Link className="brand side-brand" to="/" data-tip="Scholar">
+        <BrandMark />
+        <span className="side-label">Scholar</span>
+      </Link>
 
       <div className="side-user" data-tip={user.username}>
         <span className="side-avatar" aria-hidden="true">{user.username.slice(0, 1).toUpperCase()}</span>
@@ -80,11 +68,15 @@ export default function Sidebar({ user, page, collapsed, onToggle, onFeedback, o
       <div className="side-foot">
         <button type="button" className="side-item" onClick={onFeedback} data-tip="Give feedback">
           <Icon><rect x="3" y="5" width="14" height="10" rx="1.5" /><path d="m3.5 5.8 6.5 5 6.5-5" /></Icon>
-          <span className="side-label">Give feedback</span>
+          <span className="side-label">Feedback</span>
         </button>
         <button type="button" className="side-item" onClick={onSignOut} data-tip="Sign out">
           <Icon><path d="M8 4H4.5v12H8M12 6.5 15.5 10 12 13.5M15.5 10H8" /></Icon>
           <span className="side-label">Sign out</span>
+        </button>
+        <button type="button" className="side-item" onClick={onToggle} aria-expanded={!collapsed} data-tip="Expand">
+          <Icon><rect x="2.5" y="3.5" width="15" height="13" rx="2" /><path d="M7.5 3.5v13" /></Icon>
+          <span className="side-label">{collapsed ? "Expand" : "Collapse"}</span>
         </button>
       </div>
     </aside>

@@ -3,10 +3,11 @@ from langchain_core.documents import Document
 from agent import PaperInfo, PassageRegistry, build_sources, cited_labels, system_prompt
 
 
-def _doc(n):
+def _doc(n, section=None):
+    section = section or f"Section {n}"
     return Document(
-        page_content=f"§ Paper › Method\npassage {n}",
-        metadata={"id": "p1", "name": "Paper", "section": "Method", "section_path": "Method", "page": n, "chunk": n},
+        page_content=f"§ Paper › {section}\npassage {n}",
+        metadata={"id": "p1", "name": "Paper", "section": section, "section_path": section, "page": n, "chunk": n},
         id=f"p1--{n}",
     )
 
@@ -25,6 +26,16 @@ def test_build_sources_keeps_only_given_labels():
     assert [s["n"] for s in sources] == [1, 2]
     assert sources[0]["excerpt"] == "passage 3"      # header line removed
     assert sources[0]["page"] == 3
+
+
+def test_passages_from_one_section_become_one_source():
+    registry = PassageRegistry()
+    for n, sec in ((1, "Method › 3.1 Data"), (2, "Results"), (3, "Method › 3.2 Model")):
+        registry.render(_doc(n, sec))
+    sources = build_sources("A [P3]. B [P2]. C [P1, P3].", registry)
+    assert [(s["section"], s["refs"], s["n"]) for s in sources] == [("Method", ["P3", "P1"], 1), ("Results", ["P2"], 2)]
+    assert sources[0]["excerpt"] == "passage 1\n\npassage 3"     # reading order
+    assert sources[0]["page"] == 1
 
 
 def test_same_passage_keeps_one_label():

@@ -48,7 +48,7 @@ function suggestionsFor(paperMode: boolean) {
 function citeNumbers(turn: Turn, live: boolean): Map<string, number> {
   const map = new Map<string, number>();
   if (!live) {
-    for (const s of turn.sources) map.set(s.ref, s.n);
+    for (const s of turn.sources) for (const r of s.refs ?? [s.ref]) map.set(r, s.n);
     return map;
   }
   const groups = (turn.answer ?? "").match(/\[P\d+(?:\s*[,;]\s*P\d+)*\]/g) ?? [];
@@ -217,7 +217,8 @@ const TurnRow = memo(function TurnRow({ turn, n, live, canAsk, linked, onHover, 
   const searching = live && turn.answer === null && !turn.error;
   const nums = citeNumbers(turn, live);
   const cite = (labels: string[], key: string): ReactNode => {
-    const shown = labels.map((l) => nums.get(l)).filter((x): x is number => x !== undefined);
+    // Two labels from one section share a number: show it once.
+    const shown = [...new Set(labels.map((l) => nums.get(l)).filter((x): x is number => x !== undefined))];
     if (shown.length === 0) return null; // a label the server didn't recognise
     return (
       <sup key={key} className="cite">
