@@ -235,7 +235,7 @@ export default function App() {
           <span className="addr">theme</span> Research Paper Modern Dark
         </span>
         <div className="footer-right">
-          <span className="footer-tag">Answers are only as good as the papers behind them.</span>
+          <span className="footer-tag">Beta: answers can be wrong, so check them against their passages.</span>
           <button type="button" className="btn btn-primary btn-sm" onClick={() => setFeedbackOpen(true)}>
             Give feedback
           </button>
@@ -361,8 +361,9 @@ export default function App() {
                 <span>Check every answer.</span>
               </h1>
               <p className="hero-lede">
-                Upload research papers as PDFs and ask about one in plain
-                language. Scholar answers only from that paper and numbers
+                A shared library of research papers. Add your own PDFs, explore
+                the ones others have added, and ask any of them a question in
+                plain language. Scholar answers only from the paper and numbers
                 every claim with the passage it came from.
               </p>
               <div className="hero-actions">
@@ -377,6 +378,11 @@ export default function App() {
                 {ready > 0
                   ? `${ready} paper${ready === 1 ? " is" : "s are"} in the library`
                   : "Text-based PDFs up to 10 MB"}
+              </p>
+              <p className="beta-note">
+                <b>Beta.</b> Scholar is new, so expect rough edges: some things may break or change, and
+                answers can be wrong. Check them against their passages, and tell us what goes wrong
+                through Give feedback.
               </p>
             </div>
             <HeroDemo />

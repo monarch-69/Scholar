@@ -76,6 +76,16 @@ async def _new_link(conn, user_id: str, kind: str, minutes: int) -> str:
     return token
 
 
+def _mail_allowed() -> bool:
+    """Under today's cap for all email? Over it, sending is skipped (and logged)."""
+    try:
+        limiter.check("mail_all", "all")
+        return True
+    except HTTPException:
+        logger.warning("Daily email cap reached: an email was not sent")
+        return False
+
+
 def _confirm_email(tasks: BackgroundTasks, to: str, username: str, token: str) -> None:
     tasks.add_task(
         mailer.send, to, "Confirm your email for Scholar",
@@ -123,12 +133,14 @@ async def signup(body: SignupBody, request: Request, response: Response, tasks: 
                 "VALUES (%s, %s, %s, %s, CASE WHEN %s THEN NULL ELSE now() END)",
                 (user_id, body.username, email, await hash_password(body.password), confirm),
             )
-            if confirm:
+            if confirm and _mail_allowed():      # over the cap, "Send the link again" works later
                 _confirm_email(tasks, email, body.username, await _new_link(conn, user_id, "verify", 24 * 60))
     except UniqueViolation:
         active_users.release(user_id)
         logger.info("Sign-up refused: username or email taken")
         raise HTTPException(status_code=409, detail="That username or email is already registered.") from None
+    if confirm:
+        active_users.release(user_id)   # no seat until the email is confirmed: fake sign-ups can't fill Scholar
     await _open_session(request, response, user_id)
     request.app.state.metrics.record("signup", user_id=user_id)
     logger.info("Signed up: %s", body.username)
@@ -187,7 +199,8 @@ async def login(body: LoginBody, request: Request, response: Response) -> dict:
         raise HTTPException(status_code=401, detail=_BAD_LOGIN)
 
     user_id = str(row[0])
-    active_users.admit(user_id)
+    if row[6] or not mailer.enabled():     # unconfirmed accounts don't take a seat
+        active_users.admit(user_id)
     new_hash = await hash_password(body.password) if needs_rehash(row[3]) else None
     async with request.app.state.meta_db.connection() as conn:
         await conn.execute(
@@ -225,7 +238,8 @@ async def me(request: Request) -> dict:
     user = await lookup_session(request)
     if user is None:
         return {"user": None}
-    active_users.admit(user.user_id)
+    if user.verified or not mailer.enabled():
+        active_users.admit(user.user_id)
     return _user_json(user.username, user.email, user.joined, user.verified)
 
 
@@ -254,6 +268,8 @@ async def resend_confirmation(request: Request, tasks: BackgroundTasks) -> Respo
         raise HTTPException(status_code=401, detail="Please sign in to continue.")
     if not user.verified and mailer.enabled():
         limiter.check("mail_user", user.user_id)
+        if not _mail_allowed():
+            raise HTTPException(status_code=429, detail="Scholar has sent its emails for today. Please try again tomorrow.")
         async with request.app.state.meta_db.connection() as conn:
             _confirm_email(tasks, user.email, user.username, await _new_link(conn, user.user_id, "verify", 24 * 60))
     return Response(status_code=204)
@@ -276,6 +292,8 @@ async def forgot_password(body: EmailBody, request: Request, tasks: BackgroundTa
         if row is None:
             logger.info("Password reset asked for an unknown email")
             return _RESET_SENT
+        if not _mail_allowed():
+            return _RESET_SENT          # same answer, so the cap can't reveal who has an account
         token = await _new_link(conn, str(row[0]), "reset", 30)
     tasks.add_task(
         mailer.send, email, "Reset your Scholar password",

@@ -6,6 +6,8 @@ import type { User } from "../types";
 import { AuthShell } from "./AuthPage";
 
 const PASSWORD_MIN = 10;
+// The page has the token now; keep it out of the address bar, history and screenshots.
+const hideToken = () => window.history.replaceState(window.history.state, "", window.location.pathname);
 const errorText = (err: unknown) => (err instanceof Error ? err.message : "Something went wrong. Try again.");
 
 function Card({ title, sub, children }: { title: string; sub: ReactNode; children?: ReactNode }) {
@@ -27,6 +29,7 @@ export function ResetPage({ token }: { token: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  useEffect(hideToken, []);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -92,6 +95,7 @@ export function VerifyPage({ token, onVerified }: { token: string; onVerified: (
   useEffect(() => {
     if (started.current) return;      // a link works once; don't send it twice
     started.current = true;
+    hideToken();
     verifyEmail(token).then(() => setState("done"), (err: unknown) => setState(errorText(err)));
   }, [token]);
 

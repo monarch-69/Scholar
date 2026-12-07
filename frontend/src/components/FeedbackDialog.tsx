@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import Markdown from "./Markdown";
 
 const REPO = "https://github.com/monarch-69/scholar";
+const CONTACT_EMAIL = "scholar.app.official@gmail.com";
 const KINDS = ["Idea", "Bug", "Wrong answer", "Other"] as const;
 type Kind = (typeof KINDS)[number];
 const TITLE_MAX = 80;
@@ -78,7 +79,8 @@ export default function FeedbackDialog({ open, onClose }: Props) {
           </button>
         </div>
         <p className="dialog-lede">
-          This opens as a GitHub issue, so you can review it before it’s posted.
+          This opens as a GitHub issue, so you can review it before it’s posted. No GitHub account, or
+          rather keep it private? Email us at <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
         </p>
 
         <div className="dialog-field">

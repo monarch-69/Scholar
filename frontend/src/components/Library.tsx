@@ -82,21 +82,23 @@ export default function Library({ papers, signedIn, onOpen, onFindRelated, onRem
 
   return (
     <div className="lib">
-      <div className="lib-head">
-        <h3 className="lib-title">{own ? "Papers you published" : "Explore the library"}</h3>
-        <p className="lib-sub">
-          {own
-            ? "Everything you uploaded, with its status. Only you and admins can remove these."
-            : total === 0
-              ? "No papers yet."
-              : signedIn
-                ? "Find papers for what you're working on, search inside them, or pick one to ask about it."
+      {/* Signed in, the page title already says "library" and each row below says what it does. */}
+      {(own || !signedIn || total === 0) && (
+        <div className="lib-head">
+          <h3 className="lib-title">{own ? "Papers you published" : "Explore the library"}</h3>
+          <p className="lib-sub">
+            {own
+              ? "Everything you uploaded, with its status. Only you and admins can remove these."
+              : total === 0
+                ? "No papers yet."
                 : "Browse what's here. Sign in to ask about any paper."}
-        </p>
-      </div>
+          </p>
+        </div>
+      )}
 
       {!own && total > 0 && (
         <>
+          <div className="lib-ways">
           <div className="lib-find">
             <div>
               <p className="lib-find-title">Find papers for my topic</p>
@@ -119,6 +121,7 @@ export default function Library({ papers, signedIn, onOpen, onFindRelated, onRem
               </button>
             </div>
           )}
+          </div>
           {searching && (
             <Modal title="Search inside the papers" onClose={() => setSearching(false)} className="search-dialog">
               {search}

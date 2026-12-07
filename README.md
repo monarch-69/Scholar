@@ -1,12 +1,16 @@
 # Scholar
 
-A web app for uploading research papers (PDFs) and asking questions about their content using an agentic AI loop. The agent retrieves passages from your indexed papers using specialized tools and streams its reasoning and answer to the UI in real time.
+A shared library of research papers you can question. Upload a PDF or explore the ones others have added, then ask any paper a question: an agentic AI loop retrieves passages with specialized tools, streams its reasoning and answer to the browser, and numbers every claim with the passage it came from.
+
+> **Beta.** Scholar is new, so expect rough edges: some things may break or
+> change, and answers can be wrong. Check them against their cited passages,
+> and tell us what goes wrong (see [Feedback](#feedback)).
 
 ## What it does
 
-- **Public library** - anyone can browse the papers as cards (title, authors, summary). Asking needs an account: clicking a paper sends visitors to the sign-in page and back to that paper afterwards
+- **Public library** - anyone can browse the papers as cards (title, authors, summary): the first 10, then "Explore all". Asking needs an account: clicking a paper sends visitors to the sign-in page and back to that paper afterwards
 - **Accounts** - sign up with a username, email and password on `/signin`; sessions are HttpOnly cookies. Everyone signed in shares one library
-- **Dashboard** - once signed in, a floating sidebar (collapsible to icons) replaces the landing page: Library (browse, find papers for a topic, semantic search), Ask, Your papers (upload, plus everything you uploaded) and, for admins, Metrics
+- **Dashboard** - once signed in, a floating sidebar (collapsible to icons, opening over the page) replaces the landing page: Library (browse, find papers for a topic, semantic search), Ask, Your papers (upload, plus everything you uploaded) and, for admins, Metrics. The account button shows your username, email and join date
 - **Saved conversations** - each person's questions and answers are kept per paper (and for library mode), so they are there when you come back. Only the owner can see or clear them; the newest 50 per paper are kept, and they go when the paper or the account is removed
 - **Upload PDFs** - accepted immediately and indexed in the background; the same PDF can't be added twice
 - **Suggested summaries** - upload without a summary and Scholar writes one from the abstract. You check it, edit it if needed and accept it; only then does the paper join the library
@@ -17,11 +21,13 @@ A web app for uploading research papers (PDFs) and asking questions about their 
   - `find_related_papers` - find other papers in this library on a topic
 - **Find related papers** - with no paper selected, Scholar helps you find papers in this library for your topic (`find_related_papers`, `list_library`). It never searches the web
 - **Numbered citations** - every passage the agent sees gets a label like `[P3]`. The answer cites the labels it used, and only those passages are shown, numbered to match. Passages from the same section of a paper (3.1 and 3.2 both count as section 3) are shown together as one reference. Greetings cite nothing
-- **Semantic search** - search passages by meaning, across the library or in one paper, with no AI model involved
+- **Semantic search** - search passages by meaning, across the library or in one paper, with no AI model involved. It opens in a popup, and any result leads straight to asking that paper
 - **Streaming** - tool calls and the answer stream to the browser over SSE
 - **Limits** - at most 100 people active at once (`MAX_ACTIVE_USERS`), per-user rate limits on asking, searching and uploading, and lockout after 5 wrong passwords
 - **Usage metrics** - page views, sign-ups, questions, answer times and errors, on a page only admins see. No IP addresses, cookies or visitor ids (see below)
 - **Email** - new accounts confirm their address, and a forgotten password can be reset by email. Works with any SMTP provider; off until set up (see "Email")
+- **Logs** - one line per request plus every security event, to the terminal and a rotating file, with no IPs, passwords, tokens or email addresses (see "Deploying")
+- **Feedback** - from any page: open a GitHub issue, or email the team
 - **Semantic cache** - a question very close to an earlier one about the same paper (cosine similarity >= 0.92) reuses the earlier answer
 - **Evaluation** - `eval/` holds a 71-question test set over 10 recent arXiv papers and a script that scores a running server (see [eval/README.md](eval/README.md))
 
@@ -129,9 +135,10 @@ MAX_PDF_PAGES=500               # longer PDFs are rejected
 INDEX_CONCURRENCY=2             # PDFs indexed at the same time
 GEMINI_PRIMARY_MODEL=gemini-3.5-flash-lite
 GEMINI_FALLBACK_MODEL=gemini-3.6-flash
-CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
+CORS_ORIGINS=                    # other sites allowed to call the API; the Vite dev ports are allowed automatically outside production
 SCHOLAR_ENV=                    # "production" when deployed: hides /docs, Secure cookies, HSTS/CSP, serves the frontend
 LOG_LEVEL=INFO
+LOG_FILE=logs/scholar.log       # rotating, 10 files of 10 MB
 PG_POOL_MAX=10                  # database connections
 PG_DISABLE_PREPARED=            # true behind a transaction-mode pooler (port 6543 is detected automatically)
 
@@ -143,16 +150,34 @@ COOKIE_SECURE=                  # true/false; defaults to true when SCHOLAR_ENV=
 TRUSTED_PROXY_HEADER=           # e.g. CF-Connecting-IP behind Cloudflare Tunnel; only trusted from 127.0.0.1, only used (hashed) for rate limits
 ADMIN_USERS=                    # comma-separated usernames that see the metrics and may remove any paper
 RATE_ASK=12/60,300/86400        # count/seconds, per user
+RATE_ASK_ALL=3000/86400         # questions per day for everyone together (protects your Gemini bill)
 RATE_SEARCH=30/60,1000/86400
 RATE_INDEX=5/3600,20/86400
-RATE_LOGIN_IP=20/900            # per IP
+RATE_LOGIN_IP=20/900            # per visitor (a hashed IP, never stored)
 RATE_SIGNUP_IP=5/3600
 RATE_VISIT_IP=60/60
+RATE_FORGOT_IP=5/3600           # password-reset requests
+RATE_FORGOT_EMAIL=3/3600,6/86400
+RATE_MAIL_USER=3/3600,6/86400   # "send the link again", per account
+RATE_MAIL_ALL=400/86400         # all email together; Gmail allows about 500 a day
+RATE_TOKEN_IP=30/3600           # confirm and reset link checks
+
+# Email: see "Email" below. Without these, email is off.
+SMTP_HOST=
+SMTP_PORT=587
+SMTP_USER=
+SMTP_PASSWORD=
+MAIL_FROM=
+PUBLIC_URL=
 METRICS_RETENTION_DAYS=180      # usage events older than this are deleted
 ```
 
 Run **one** server process (`--workers 1`). Rate limits, the 100-person
 counter and the answer cache live in that process's memory.
+
+`backend/.env` holds your secrets (database password, Google API key, email
+app password). It is git-ignored; keep it that way, and on a shared machine
+make it readable only by you: `chmod 600 backend/.env`.
 
 **Upgrading from the old version:** papers indexed before section-aware
 indexing still work, but have no section information. Remove and re-upload
@@ -263,6 +288,13 @@ MAIL_FROM=Scholar <you@gmail.com>
 PUBLIC_URL=https://your.domain  # links in emails point here
 ```
 
+`PUBLIC_URL` is only used to build the links inside emails, so set it to the
+exact address you open Scholar at, port included: `http://localhost:5173` with
+the Vite dev server, `http://127.0.0.1:8000` with `start-prod.sh`, your domain
+when live. For Gmail, turn on 2-Step Verification, then create an app password
+under Google account > Security > App passwords. Never commit it or share it
+(not even in a screenshot); if it leaks, delete it there and make a new one.
+
 Then new accounts get a link to confirm their email and can't use Scholar
 until they do (accounts made before email was set up count as confirmed), and
 "Forgot password?" on the sign-in page sends a reset link. Links are single
@@ -281,10 +313,22 @@ email is off: no confirmation, no reset.
 - On Supabase, row level security is turned on for every table so the public Data API can't read them.
 - Uploads are checked by their bytes, size and page count. Text from papers is treated as data by the agent prompt, not as instructions.
 - Questions and the passages used to answer them are sent to Google Gemini; the sign-in card says so.
+- No IP addresses are stored or logged. Per-visitor rate limits use a keyed hash of the IP whose key lives in memory only.
+- Names listed in `ADMIN_USERS` can't be signed up, so nobody can take an admin name before its owner.
+- Email links are single use, expire, are stored only as hashes and are built from `PUBLIC_URL`, never from the request's Host header. The reset form answers the same whether or not an email has an account, and the page removes the token from the address bar once it has read it.
+- Email is rate-limited per visitor, per address and per account, with daily caps, so Scholar can't be used to flood someone's inbox. Accounts that haven't confirmed their email take no seat in the 100-person limit.
+
+## Feedback
+
+Use **Give feedback** in the footer or the sidebar. It opens a GitHub issue you
+can review before posting. No GitHub account, or rather keep it private?
+Email scholar.app.official@gmail.com.
 
 ## Known limitations
 
 - The semantic cache, rate limits and capacity counter are in-memory and reset on restart.
 - Grounding is enforced through prompting and citation checks; the LLM may still occasionally draw on its own knowledge.
 - Heading detection uses font size, bold text and numbering. Papers with unusual layouts fall back to a single "Full text" section.
-- There is no memory across questions - each question starts fresh.
+- Conversations are saved so you can read them back, but the model doesn't see earlier turns: each question starts fresh.
+- No account settings yet: you can't change your email or delete your account from the app.
+- A PDF that hangs the PDF reader holds one indexing slot until restart; it shows up in the logs as "still indexing".

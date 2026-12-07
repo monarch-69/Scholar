@@ -244,8 +244,12 @@ limiter = RateLimiter({
     "login_ip": _rule("RATE_LOGIN_IP", "20/900"),
     "signup_ip": _rule("RATE_SIGNUP_IP", "5/3600"),
     "forgot_ip": _rule("RATE_FORGOT_IP", "5/3600"),
-    "forgot_email": _rule("RATE_FORGOT_EMAIL", "3/3600"),
-    "mail_user": _rule("RATE_MAIL_USER", "3/3600"),
+    # Per address and per account, with a daily cap, so nobody can use
+    # Scholar to flood someone's inbox.
+    "forgot_email": _rule("RATE_FORGOT_EMAIL", "3/3600,6/86400"),
+    "mail_user": _rule("RATE_MAIL_USER", "3/3600,6/86400"),
+    # All email together: stays under Gmail's ~500 a day.
+    "mail_all": _rule("RATE_MAIL_ALL", "400/86400"),
     "token_ip": _rule("RATE_TOKEN_IP", "30/3600"),
     "visit_ip": _rule("RATE_VISIT_IP", "60/60"),
     "library_ip": _rule("RATE_LIBRARY_IP", "60/60"),
