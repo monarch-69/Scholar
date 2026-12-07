@@ -43,6 +43,25 @@ CREATE TABLE IF NOT EXISTS app_users (
     locked_until   TIMESTAMPTZ
 );
 CREATE UNIQUE INDEX IF NOT EXISTS app_users_username_lower ON app_users (lower(username));
+-- When the email was confirmed. Accounts made before this column existed
+-- count as confirmed (once, when the column is added).
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                   WHERE table_schema = current_schema() AND table_name = 'app_users'
+                     AND column_name = 'email_verified_at') THEN
+        ALTER TABLE app_users ADD COLUMN email_verified_at TIMESTAMPTZ;
+        UPDATE app_users SET email_verified_at = created_at;
+    END IF;
+END $$;
+
+-- One-time links sent by email. Only the SHA-256 of the token is kept.
+CREATE TABLE IF NOT EXISTS auth_tokens (
+    token_hash  TEXT PRIMARY KEY,
+    user_id     UUID NOT NULL REFERENCES app_users(user_id) ON DELETE CASCADE,
+    kind        TEXT NOT NULL,              -- 'verify' or 'reset'
+    expires_at  TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS auth_tokens_user ON auth_tokens (user_id, kind);
 CREATE UNIQUE INDEX IF NOT EXISTS app_users_email_lower ON app_users (lower(email));
 
 CREATE TABLE IF NOT EXISTS app_sessions (
@@ -60,7 +79,6 @@ CREATE TABLE IF NOT EXISTS app_events (
     at       TIMESTAMPTZ NOT NULL DEFAULT now(),
     kind     TEXT NOT NULL,
     user_id  UUID,
-    visitor  TEXT,
     path     TEXT,
     value    DOUBLE PRECISION,
     detail   TEXT
@@ -68,10 +86,10 @@ CREATE TABLE IF NOT EXISTS app_events (
 CREATE INDEX IF NOT EXISTS app_events_at ON app_events (at);
 CREATE INDEX IF NOT EXISTS app_events_kind_at ON app_events (kind, at);
 
-CREATE TABLE IF NOT EXISTS app_metric_salts (
-    day   DATE PRIMARY KEY,
-    salt  TEXT NOT NULL
-);
+-- Visitors used to be counted by a daily hash of their IP. No more: drop
+-- the hashes and the salts that could link them back to an IP.
+ALTER TABLE app_events DROP COLUMN IF EXISTS visitor;
+DROP TABLE IF EXISTS app_metric_salts;
 
 -- One question and its answer. paper_id NULL means library mode.
 CREATE TABLE IF NOT EXISTS chat_turns (
@@ -106,7 +124,7 @@ DECLARE
     t text;
     r text;
 BEGIN
-    FOREACH t IN ARRAY ARRAY['paper_store', 'app_users', 'app_sessions', 'app_events', 'app_metric_salts', 'chat_turns'] LOOP
+    FOREACH t IN ARRAY ARRAY['paper_store', 'app_users', 'app_sessions', 'app_events', 'chat_turns', 'auth_tokens'] LOOP
         EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
         FOREACH r IN ARRAY ARRAY['anon', 'authenticated'] LOOP
             IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN

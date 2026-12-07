@@ -1,9 +1,9 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { signIn, signUp } from "../api";
+import { forgotPassword, signIn, signUp } from "../api";
 import type { User } from "../types";
 
-type Mode = "signin" | "signup";
+type Mode = "signin" | "signup" | "forgot";
 
 interface Props {
   onSignedIn: (user: User) => void;
@@ -23,10 +23,12 @@ export default function AuthCard({ onSignedIn, reason, initialMode = "signin" }:
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState<string | null>(null);
 
   function switchMode(next: Mode) {
     setMode(next);
     setError(null);
+    setSent(null);
     setPassword("");
   }
 
@@ -40,6 +42,10 @@ export default function AuthCard({ onSignedIn, reason, initialMode = "signin" }:
     }
     setBusy(true);
     try {
+      if (mode === "forgot") {
+        setSent(await forgotPassword(email.trim()));
+        return;
+      }
       const user =
         mode === "signin"
           ? await signIn(identifier.trim(), password)
@@ -57,14 +63,19 @@ export default function AuthCard({ onSignedIn, reason, initialMode = "signin" }:
     <article className="paper auth-card" aria-labelledby="auth-title">
       <div className="paper-running">
         <span>Scholar</span>
-        <span>{mode === "signin" ? "Sign in" : "New account"}</span>
+        <span>{mode === "signin" ? "Sign in" : mode === "signup" ? "New account" : "Password"}</span>
       </div>
 
       <h3 id="auth-title" className="auth-title">
-        {mode === "signin" ? "Sign in to your library" : "Create an account"}
+        {mode === "signin" ? "Sign in to your library" : mode === "signup" ? "Create an account" : "Reset your password"}
       </h3>
-      <p className="auth-sub">{reason ?? "You need an account to add papers, search and ask."}</p>
+      <p className="auth-sub">
+        {mode === "forgot"
+          ? "Enter the email you signed up with and we'll send you a link to choose a new password."
+          : (reason ?? "You need an account to add papers, search and ask.")}
+      </p>
 
+      {mode !== "forgot" && (
       <div className="auth-tabs" role="tablist" aria-label="Account">
         <button
           type="button"
@@ -85,9 +96,22 @@ export default function AuthCard({ onSignedIn, reason, initialMode = "signin" }:
           Create account
         </button>
       </div>
+      )}
 
       <form className="auth-form" onSubmit={onSubmit} noValidate>
-        {mode === "signin" ? (
+        {mode === "forgot" ? (
+          <label className="field">
+            <span>Email</span>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="email"
+              maxLength={254}
+              required
+            />
+          </label>
+        ) : mode === "signin" ? (
           <label className="field">
             <span>Username or email</span>
             <input
@@ -126,6 +150,7 @@ export default function AuthCard({ onSignedIn, reason, initialMode = "signin" }:
           </>
         )}
 
+        {mode !== "forgot" && (
         <label className="field">
           <span>Password</span>
           <div className="pw-row">
@@ -147,7 +172,13 @@ export default function AuthCard({ onSignedIn, reason, initialMode = "signin" }:
             </button>
           </div>
           {mode === "signup" && <small>At least {PASSWORD_MIN} characters.</small>}
+          {mode === "signin" && (
+            <button type="button" className="btn-text auth-forgot" onClick={() => switchMode("forgot")}>
+              Forgot password?
+            </button>
+          )}
         </label>
+        )}
 
         {error && (
           <p className="auth-error" role="alert">
@@ -155,9 +186,20 @@ export default function AuthCard({ onSignedIn, reason, initialMode = "signin" }:
           </p>
         )}
 
+        {sent && (
+          <p className="auth-ok" role="status">
+            {sent}
+          </p>
+        )}
+
         <button className="btn btn-primary auth-submit" type="submit" disabled={busy}>
-          {busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"}
+          {busy ? "Please wait…" : mode === "signin" ? "Sign in" : mode === "signup" ? "Create account" : "Send reset link"}
         </button>
+        {mode === "forgot" && (
+          <button type="button" className="btn-text auth-back" onClick={() => switchMode("signin")}>
+            Back to sign in
+          </button>
+        )}
       </form>
 
       <p className="auth-note">

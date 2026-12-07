@@ -5,7 +5,7 @@ import pytest
 from fastapi import HTTPException
 
 import security
-from security import RateLimiter, client_ip, validate_signup
+from security import RateLimiter, _client_ip, client_key, validate_signup
 
 
 def test_rate_limiter_blocks_then_allows(monkeypatch):
@@ -52,14 +52,22 @@ def _request(peer, headers=None):
 
 def test_proxy_header_only_trusted_from_loopback(monkeypatch):
     monkeypatch.setenv("TRUSTED_PROXY_HEADER", "CF-Connecting-IP")
-    assert client_ip(_request("127.0.0.1", {"CF-Connecting-IP": "203.0.113.9"})) == "203.0.113.9"
-    assert client_ip(_request("198.51.100.4", {"CF-Connecting-IP": "203.0.113.9"})) == "198.51.100.4"
-    assert client_ip(_request("127.0.0.1", {"CF-Connecting-IP": "not an ip"})) == "127.0.0.1"
+    assert _client_ip(_request("127.0.0.1", {"CF-Connecting-IP": "203.0.113.9"})) == "203.0.113.9"
+    assert _client_ip(_request("198.51.100.4", {"CF-Connecting-IP": "203.0.113.9"})) == "198.51.100.4"
+    assert _client_ip(_request("127.0.0.1", {"CF-Connecting-IP": "not an ip"})) == "127.0.0.1"
+
+
+def test_rate_limit_key_hides_the_ip(monkeypatch):
+    monkeypatch.delenv("TRUSTED_PROXY_HEADER", raising=False)
+    key = client_key(_request("203.0.113.9", {}))
+    assert "203" not in key and len(key) == 16
+    assert key == client_key(_request("203.0.113.9", {}))       # same visitor, same key
+    assert key != client_key(_request("203.0.113.10", {}))
 
 
 def test_proxy_header_ignored_when_not_configured(monkeypatch):
     monkeypatch.delenv("TRUSTED_PROXY_HEADER", raising=False)
-    assert client_ip(_request("127.0.0.1", {"CF-Connecting-IP": "203.0.113.9"})) == "127.0.0.1"
+    assert _client_ip(_request("127.0.0.1", {"CF-Connecting-IP": "203.0.113.9"})) == "127.0.0.1"
 
 
 def test_passwords():

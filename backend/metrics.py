@@ -6,11 +6,8 @@ What is stored, in app_events:
 - product events: sign-ups, sign-ins, questions (with answer time and
   model), searches, uploads, and indexing results
 
-How visitors are counted without cookies or stored IPs: each page view gets
-an id made by hashing (daily secret, IP, browser user agent). The secret
-changes every UTC day and old secrets are deleted, so the same person can't
-be followed from one day to the next and the hash can't be turned back into
-an IP. This is the same idea Plausible and similar tools use.
+No IPs, cookies or visitor ids: page views are counted, visitors are not
+told apart.
 
 Browsers that send "Do Not Track" or "Global Privacy Control" are not
 counted at all. Events are written in batches every few seconds, and rows
@@ -20,21 +17,17 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import hashlib
-import hmac
 import logging
 import os
 import re
-import secrets
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from urllib.parse import urlsplit
 
 from fastapi import Request
 from psycopg_pool import AsyncConnectionPool
 
 import env  # noqa: F401  (loads .env before the settings below are read)
-from security import client_ip
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +43,6 @@ class Event:
     kind: str
     at: datetime
     user_id: str | None = None
-    visitor: str | None = None
     path: str | None = None
     value: float | None = None
     detail: str | None = None
@@ -83,38 +75,16 @@ class Metrics:
     def __init__(self, pool: AsyncConnectionPool):
         self._pool = pool
         self._queue: list[Event] = []
-        self._salts: dict[date, bytes] = {}
         self._task: asyncio.Task | None = None
 
     # Recording
 
-    def record(self, kind: str, *, user_id: str | None = None, visitor: str | None = None,
+    def record(self, kind: str, *, user_id: str | None = None,
                path: str | None = None, value: float | None = None, detail: str | None = None) -> None:
         if len(self._queue) >= _MAX_QUEUE:
             return
-        self._queue.append(Event(kind, datetime.now(UTC), user_id, visitor, path, value,
+        self._queue.append(Event(kind, datetime.now(UTC), user_id, path, value,
                                  detail[:120] if detail else None))
-
-    async def visitor_id(self, request: Request) -> str:
-        salt = await self._salt(datetime.now(UTC).date())
-        raw = f"{client_ip(request)}|{request.headers.get('user-agent', '')}".encode()
-        return hmac.new(salt, raw, hashlib.sha256).hexdigest()[:16]
-
-    async def _salt(self, day: date) -> bytes:
-        cached = self._salts.get(day)
-        if cached is not None:
-            return cached
-        # Kept in the database so a restart during the day doesn't double count.
-        async with self._pool.connection() as conn, conn.cursor() as cur:
-            await cur.execute(
-                "INSERT INTO app_metric_salts (day, salt) VALUES (%s, %s) ON CONFLICT (day) DO NOTHING",
-                (day, secrets.token_hex(32)),
-            )
-            await cur.execute("SELECT salt FROM app_metric_salts WHERE day = %s", (day,))
-            row = await cur.fetchone()
-            await cur.execute("DELETE FROM app_metric_salts WHERE day < %s", (day - timedelta(days=1),))
-        self._salts = {day: bytes.fromhex(row[0])}
-        return self._salts[day]
 
     # Background writing
 
@@ -145,9 +115,9 @@ class Metrics:
         try:
             async with self._pool.connection() as conn, conn.cursor() as cur:
                 await cur.executemany(
-                    "INSERT INTO app_events (at, kind, user_id, visitor, path, value, detail) "
-                    "VALUES (%s, %s, %s, %s, %s, %s, %s)",
-                    [(e.at, e.kind, e.user_id, e.visitor, e.path, e.value, e.detail) for e in batch],
+                    "INSERT INTO app_events (at, kind, user_id, path, value, detail) "
+                    "VALUES (%s, %s, %s, %s, %s, %s)",
+                    [(e.at, e.kind, e.user_id, e.path, e.value, e.detail) for e in batch],
                 )
         except Exception:
             logger.exception("Could not write %d metric events", len(batch))
@@ -172,7 +142,6 @@ class Metrics:
             await cur.execute(
                 """
                 SELECT date_trunc('day', at AT TIME ZONE 'UTC')::date AS day,
-                       count(DISTINCT visitor) FILTER (WHERE kind = 'page_view'),
                        count(*) FILTER (WHERE kind = 'page_view'),
                        count(*) FILTER (WHERE kind = 'ask'),
                        count(*) FILTER (WHERE kind = 'signup'),
@@ -183,8 +152,8 @@ class Metrics:
                 (since,),
             )
             daily = [
-                {"day": r[0].isoformat(), "visitors": r[1], "page_views": r[2],
-                 "questions": r[3], "signups": r[4], "active_users": r[5]}
+                {"day": r[0].isoformat(), "page_views": r[1],
+                 "questions": r[2], "signups": r[3], "active_users": r[4]}
                 for r in await cur.fetchall()
             ]
             await cur.execute(
@@ -215,13 +184,13 @@ class Metrics:
             models = [{"model": m, "count": n} for m, n in await cur.fetchall()]
             await cur.execute(
                 """
-                SELECT detail, count(DISTINCT visitor) FROM app_events
+                SELECT detail, count(*) FROM app_events
                 WHERE kind = 'page_view' AND at >= %s AND detail IS NOT NULL
                 GROUP BY detail ORDER BY 2 DESC LIMIT 8
                 """,
                 (since,),
             )
-            referrers = [{"host": h, "visitors": n} for h, n in await cur.fetchall()]
+            referrers = [{"host": h, "views": n} for h, n in await cur.fetchall()]
             await cur.execute("SELECT count(*) FROM app_users")
             total_users = (await cur.fetchone())[0]
             await cur.execute("SELECT count(*) FROM paper_store WHERE status = 'done'")
@@ -231,7 +200,6 @@ class Metrics:
             "days": days,
             "daily": daily,
             "totals": {
-                "visitor_days": sum(d["visitors"] for d in daily),
                 "page_views": counts.get("page_view", 0),
                 "signups": counts.get("signup", 0),
                 "sign_ins": counts.get("login", 0),

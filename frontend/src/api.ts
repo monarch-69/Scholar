@@ -43,6 +43,11 @@ const ROUTES = {
 
   signup: `${API_BASE}/auth/signup`,
   login: `${API_BASE}/auth/login`,
+  /** POST { email } / { token, password } / { token } / nothing. */
+  forgot: `${API_BASE}/auth/forgot`,
+  reset: `${API_BASE}/auth/reset`,
+  verify: `${API_BASE}/auth/verify`,
+  resend: `${API_BASE}/auth/resend`,
   logout: `${API_BASE}/auth/logout`,
   me: `${API_BASE}/auth/me`,
 
@@ -397,7 +402,7 @@ export async function removePaper(paperId: string): Promise<void> {
 
 // Accounts
 
-async function postAuth(url: string, body: object): Promise<User> {
+async function postAuth<T = { user: User }>(url: string, body: object): Promise<T> {
   const res = await fetch(url, {
     ...WITH_COOKIE,
     method: "POST",
@@ -415,15 +420,32 @@ async function postAuth(url: string, body: object): Promise<User> {
     }
     throw new ApiError(describeError(payload, res.status), res.status);
   }
-  return ((await res.json()) as { user: User }).user;
+  return res.status === 204 ? (null as T) : ((await res.json()) as T);
 }
 
-export function signUp(username: string, email: string, password: string): Promise<User> {
-  return postAuth(ROUTES.signup, { username, email, password });
+export async function signUp(username: string, email: string, password: string): Promise<User> {
+  return (await postAuth(ROUTES.signup, { username, email, password })).user;
 }
 
-export function signIn(identifier: string, password: string): Promise<User> {
-  return postAuth(ROUTES.login, { identifier, password });
+export async function signIn(identifier: string, password: string): Promise<User> {
+  return (await postAuth(ROUTES.login, { identifier, password })).user;
+}
+
+/** Always resolves the same way whether or not the email has an account. */
+export async function forgotPassword(email: string): Promise<string> {
+  return (await postAuth<{ detail: string }>(ROUTES.forgot, { email })).detail;
+}
+
+export async function resetPassword(token: string, password: string): Promise<void> {
+  await postAuth<null>(ROUTES.reset, { token, password });
+}
+
+export async function verifyEmail(token: string): Promise<void> {
+  await postAuth<{ ok: boolean }>(ROUTES.verify, { token });
+}
+
+export async function resendConfirmation(): Promise<void> {
+  await postAuth<null>(ROUTES.resend, {});
 }
 
 export async function signOut(): Promise<void> {
@@ -438,7 +460,7 @@ export async function getMe(signal?: AbortSignal): Promise<User | null> {
 }
 
 /** Counts one page view. Failures don't matter here, so they are ignored. */
-export function recordVisit(view: "home" | "ask" | "signin" | "papers" | "metrics"): void {
+export function recordVisit(view: "home" | "ask" | "signin" | "papers" | "metrics" | "reset" | "verify"): void {
   void fetch(ROUTES.visit, {
     ...WITH_COOKIE,
     method: "POST",

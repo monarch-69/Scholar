@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import hmac
 import ipaddress
 import logging
 import os
@@ -32,6 +33,7 @@ from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatc
 from fastapi import HTTPException, Request, Response
 
 import env  # noqa: F401  (loads .env before the settings below are read)
+import mailer
 
 SESSION_COOKIE = "scholar_session"
 SESSION_DAYS = int(os.getenv("SESSION_DAYS") or 30)
@@ -127,16 +129,25 @@ def validate_signup(username: str, email: str, password: str) -> str | None:
     return None
 
 
-# Client IP
+# Client key: who to rate-limit, without keeping anyone's IP
 
-def client_ip(request: Request) -> str:
-    """The visitor's IP.
+# Lives only in memory, so after a restart old keys can't be linked to IPs.
+_KEY_SECRET = secrets.token_bytes(32)
+
+
+def client_key(request: Request) -> str:
+    """A short keyed hash of the visitor's IP, for per-visitor rate limits.
+    The IP itself is never stored or logged.
 
     Behind Cloudflare Tunnel every request reaches us from 127.0.0.1, so the
     real address comes from a header the proxy sets (TRUSTED_PROXY_HEADER,
     e.g. CF-Connecting-IP). The header is only believed when the connection
     itself is local; from anywhere else it could be forged.
     """
+    return hmac.new(_KEY_SECRET, _client_ip(request).encode(), hashlib.sha256).hexdigest()[:16]
+
+
+def _client_ip(request: Request) -> str:
     peer = request.client.host if request.client else "unknown"
     header = os.getenv("TRUSTED_PROXY_HEADER")
     if header:
@@ -232,6 +243,10 @@ limiter = RateLimiter({
     "index": _rule("RATE_INDEX", "5/3600,20/86400"),
     "login_ip": _rule("RATE_LOGIN_IP", "20/900"),
     "signup_ip": _rule("RATE_SIGNUP_IP", "5/3600"),
+    "forgot_ip": _rule("RATE_FORGOT_IP", "5/3600"),
+    "forgot_email": _rule("RATE_FORGOT_EMAIL", "3/3600"),
+    "mail_user": _rule("RATE_MAIL_USER", "3/3600"),
+    "token_ip": _rule("RATE_TOKEN_IP", "30/3600"),
     "visit_ip": _rule("RATE_VISIT_IP", "60/60"),
     "library_ip": _rule("RATE_LIBRARY_IP", "60/60"),
 })
@@ -286,6 +301,7 @@ class User:
     username: str
     email: str
     joined: datetime | None = None
+    verified: bool = True
 
 
 async def lookup_session(request: Request) -> User | None:
@@ -302,7 +318,7 @@ async def lookup_session(request: Request) -> User | None:
     async with request.app.state.meta_db.connection() as conn, conn.cursor() as cur:
         await cur.execute(
             """
-            SELECT u.user_id, u.username, u.email, s.last_seen, u.created_at
+            SELECT u.user_id, u.username, u.email, s.last_seen, u.created_at, u.email_verified_at IS NOT NULL
             FROM app_sessions s JOIN app_users u ON u.user_id = s.user_id
             WHERE s.token_hash = %s AND s.expires_at > now()
             """,
@@ -317,7 +333,7 @@ async def lookup_session(request: Request) -> User | None:
                 (session_expiry(), digest),
             )
             request.state.renew_session = token
-    user = User(str(row[0]), row[1], row[2], row[4])
+    user = User(str(row[0]), row[1], row[2], row[4], row[5])
     request.state.user = user          # for the request log
     return user
 
@@ -338,6 +354,8 @@ async def current_user(request: Request) -> User:
     user = await lookup_session(request)
     if user is None:
         raise HTTPException(status_code=401, detail="Please sign in to continue.")
+    if not user.verified and mailer.enabled():
+        raise HTTPException(status_code=403, detail="Confirm your email address first. We sent you a link.")
     active_users.admit(user.user_id)
     return user
 

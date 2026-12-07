@@ -25,7 +25,7 @@ function fillDays(daily: MetricsDay[], days: number): MetricsDay[] {
   for (let i = days - 1; i >= 0; i--) {
     const d = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - i));
     const key = d.toISOString().slice(0, 10);
-    out.push(byDay.get(key) ?? { day: key, visitors: 0, page_views: 0, questions: 0, signups: 0, active_users: 0 });
+    out.push(byDay.get(key) ?? { day: key, page_views: 0, questions: 0, signups: 0, active_users: 0 });
   }
   return out;
 }
@@ -144,8 +144,8 @@ function Tile({ label, value, note }: { label: string; value: string; note?: str
   );
 }
 
-/** Usage numbers for admins. Visitors are counted per day without cookies,
- *  so they can't be added up into "unique visitors this month". */
+/** Usage numbers for admins. No IPs or cookies, so visitors aren't told
+ *  apart: there are page views, not unique visitors. */
 export default function MetricsPanel() {
   const [days, setDays] = useState<(typeof RANGES)[number]>(30);
   const [data, setData] = useState<AdminMetrics | null>(null);
@@ -189,7 +189,7 @@ export default function MetricsPanel() {
         <>
           <dl className="mtiles">
             <Tile label="Active now" value={`${data.active_now} / ${data.capacity}`} note="signed-in people, last 15 minutes" />
-            <Tile label="Daily visitors, summed" value={fmtInt(data.totals.visitor_days)} note={plural(data.totals.page_views, "page view")} />
+            <Tile label="Page views" value={fmtInt(data.totals.page_views)} note="no IPs or cookies used" />
             <Tile label="New accounts" value={fmtInt(data.totals.signups)} note={`${plural(data.totals.users, "account")} in total`} />
             <Tile label="Questions" value={fmtInt(data.totals.questions)} note={`${pct(data.answers.cached, data.totals.questions)} from the cache`} />
             <Tile label="Answer time" value={fmtSeconds(data.answers.p50_seconds)} note={`median; 95th percentile ${fmtSeconds(data.answers.p95_seconds)}`} />
@@ -199,19 +199,19 @@ export default function MetricsPanel() {
           </dl>
 
           <div className="mcharts">
-            <DailyBars title="Visitors per day" unit="visitor" days={filled} value={(d) => d.visitors} />
+            <DailyBars title="Page views per day" unit="page view" days={filled} value={(d) => d.page_views} />
             <DailyBars title="Questions per day" unit="question" days={filled} value={(d) => d.questions} />
           </div>
 
           <div className="mlists">
             <div>
-              <h4>Where visitors came from</h4>
+              <h4>Where page views came from</h4>
               {data.referrers.length === 0 ? (
                 <p className="dim">No other sites yet. Direct visits aren't listed.</p>
               ) : (
                 <ol>
                   {data.referrers.map((r) => (
-                    <li key={r.host}><span>{r.host}</span><b>{fmtInt(r.visitors)}</b></li>
+                    <li key={r.host}><span>{r.host}</span><b>{fmtInt(r.views)}</b></li>
                   ))}
                 </ol>
               )}
@@ -243,7 +243,6 @@ export default function MetricsPanel() {
               <thead>
                 <tr>
                   <th scope="col">Day</th>
-                  <th scope="col">Visitors</th>
                   <th scope="col">Page views</th>
                   <th scope="col">Questions</th>
                   <th scope="col">New accounts</th>
@@ -254,7 +253,6 @@ export default function MetricsPanel() {
                 {[...filled].reverse().map((d) => (
                   <tr key={d.day}>
                     <th scope="row">{d.day}</th>
-                    <td>{d.visitors}</td>
                     <td>{d.page_views}</td>
                     <td>{d.questions}</td>
                     <td>{d.signups}</td>
@@ -266,9 +264,8 @@ export default function MetricsPanel() {
           </details>
 
           <p className="metrics-note">
-            Visitors are counted with a daily hash of IP address and browser, never stored as such and reset
-            every day, so the same person on two days counts twice. Browsers that send Do Not Track or Global
-            Privacy Control aren't counted.
+            No IP addresses, cookies or visitor ids are used, so these are page views, not unique visitors.
+            Browsers that send Do Not Track or Global Privacy Control aren't counted.
           </p>
         </>
       )}

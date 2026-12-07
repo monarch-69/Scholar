@@ -6,25 +6,24 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel, StringConstraints
 
 from metrics import Metrics, is_bot, opted_out, referrer_host
-from security import User, active_users, admin_user, client_ip, limiter
+from security import User, active_users, admin_user, client_key, limiter
 
 router = APIRouter(tags=["metrics"])
 logger = logging.getLogger("scholar.metrics")
 
 
 class VisitBody(BaseModel):
-    view: Literal["home", "ask", "signin", "papers", "metrics"]
+    view: Literal["home", "ask", "signin", "papers", "metrics", "reset", "verify"]
     referrer: Annotated[str, StringConstraints(max_length=500)] | None = None
 
 
 @router.post("/metrics/visit", status_code=204)
 async def record_visit(body: VisitBody, request: Request) -> Response:
-    limiter.check("visit_ip", client_ip(request))
+    limiter.check("visit_ip", client_key(request))
     if not opted_out(request) and not is_bot(request):
         metrics: Metrics = request.app.state.metrics
         metrics.record(
             "page_view",
-            visitor=await metrics.visitor_id(request),
             path=body.view,
             detail=referrer_host(body.referrer, request.headers.get("host")),
         )

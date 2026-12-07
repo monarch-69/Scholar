@@ -17,13 +17,14 @@ from langchain_ollama import OllamaEmbeddings
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 import env  # noqa: F401  (loads .env first)
+import mailer
 from db import create_pool, migrate
 from metrics import Metrics
 from routers.auth import router as auth_router
 from routers.library import router as library_router
 from routers.metrics import router as metrics_router
 from routers.research import router as research_router
-from security import client_ip, current_user, set_session_cookie
+from security import current_user, set_session_cookie
 from utils import CatalogCache, SemanticCache, load_config
 from vector_store import create_vector_handle
 
@@ -59,9 +60,11 @@ def _warn_about_setup(config) -> None:
         logger.warning("POSTGRES_CONNECTION_STRING is not set; using libpq defaults.")
     if IS_PRODUCTION and not os.getenv("TRUSTED_PROXY_HEADER"):
         logger.warning(
-            "TRUSTED_PROXY_HEADER is not set. Behind a proxy or tunnel every visitor shares one IP, "
+            "TRUSTED_PROXY_HEADER is not set. Behind a proxy or tunnel every visitor looks the same, "
             "so they share sign-in rate limits. Set it to CF-Connecting-IP for Cloudflare Tunnel."
         )
+    if IS_PRODUCTION and not mailer.enabled():
+        logger.warning("Email is off (set SMTP_HOST, MAIL_FROM, PUBLIC_URL): no password reset, no email confirmation.")
     if IS_PRODUCTION and not os.getenv("ADMIN_USERS"):
         logger.warning("ADMIN_USERS is not set, so nobody can see the metrics page.")
 
@@ -203,7 +206,7 @@ async def security_middleware(request: Request, call_next):
         origin = request.headers.get("origin")
         same_site = origin is not None and urlsplit(origin).netloc == request.headers.get("host")
         if origin is not None and origin not in CORS_ORIGINS and not same_site:
-            logger.warning("Blocked %s %r from origin %r (ip %s)", request.method, request.url.path, origin, client_ip(request))
+            logger.warning("Blocked %s %r from origin %r", request.method, request.url.path, origin)
             return JSONResponse({"detail": "Request blocked: unknown origin."}, status_code=403)
 
     started = time.monotonic()
@@ -212,13 +215,13 @@ async def security_middleware(request: Request, call_next):
     except _TooLarge:
         raise                   # BodySizeLimit logs and answers it
     except Exception:
-        logger.exception("%s %r crashed (ip %s)", request.method, request.url.path, client_ip(request))
+        logger.exception("%s %r crashed", request.method, request.url.path)
         raise
-    # One line per request. Paths are repr()'d so a crafted URL can't fake log lines.
+    # One line per request, with no IP. Paths are repr()'d so a crafted URL can't fake log lines.
     user = getattr(request.state, "user", None)
     level = logging.ERROR if response.status_code >= 500 else logging.WARNING if response.status_code >= 400 else logging.INFO
-    access_log.log(level, "%s %r %d %dms ip=%s user=%s", request.method, request.url.path, response.status_code,
-                   (time.monotonic() - started) * 1000, client_ip(request), user.username if user else "-")
+    access_log.log(level, "%s %r %d %dms user=%s", request.method, request.url.path, response.status_code,
+                   (time.monotonic() - started) * 1000, user.username if user else "-")
 
     renew = getattr(request.state, "renew_session", None)
     if renew:
@@ -267,7 +270,7 @@ def greetings() -> dict:
 
 
 # Pages of the single-page app; they have no file of their own.
-_PAGES = {"signin", "ask", "papers", "metrics"}
+_PAGES = {"signin", "ask", "papers", "metrics", "reset", "verify"}
 
 
 class SiteFiles(StaticFiles):

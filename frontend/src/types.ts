@@ -77,12 +77,13 @@ export interface User {
   is_admin?: boolean;
   /** When the account was made (ISO time). */
   joined?: string;
+  /** False until the emailed link is clicked (only when the server sends email). */
+  email_verified?: boolean;
 }
 
 /** One UTC day in the admin metrics. */
 export interface MetricsDay {
   day: string;
-  visitors: number;
   page_views: number;
   questions: number;
   signups: number;
@@ -94,7 +95,6 @@ export interface AdminMetrics {
   days: number;
   daily: MetricsDay[];
   totals: {
-    visitor_days: number;
     page_views: number;
     signups: number;
     sign_ins: number;
@@ -113,7 +113,7 @@ export interface AdminMetrics {
     p95_seconds: number | null;
     models: { model: string; count: number }[];
   };
-  referrers: { host: string; visitors: number }[];
+  referrers: { host: string; views: number }[];
   active_now: number;
   capacity: number;
 }

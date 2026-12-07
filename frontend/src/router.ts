@@ -4,14 +4,15 @@ import { createElement } from "react";
 
 // Each page has its own address so links, refresh and the back button all
 // work:  /  (landing, or the library once signed in)   /signin
-//        /ask?paper=<id>   /papers   /metrics
+//        /ask?paper=<id>   /papers   /metrics   /reset?token=   /verify?token=
 
 export type Route =
   | { page: "home" }
   | { page: "signin"; next: string; mode: "signin" | "signup" }
   | { page: "ask"; paper: string | null }
   | { page: "papers" }
-  | { page: "metrics" };
+  | { page: "metrics" }
+  | { page: "reset" | "verify"; token: string };
 
 const CHANGE = "scholar:navigate";
 
@@ -30,6 +31,9 @@ function parse(): Route {
   }
   if (pathname === "/ask") return { page: "ask", paper: q.get("paper") };
   if (pathname === "/papers" || pathname === "/metrics") return { page: pathname.slice(1) as "papers" | "metrics" };
+  if (pathname === "/reset" || pathname === "/verify") {
+    return { page: pathname.slice(1) as "reset" | "verify", token: q.get("token") ?? "" };
+  }
   return { page: "home" };
 }
 

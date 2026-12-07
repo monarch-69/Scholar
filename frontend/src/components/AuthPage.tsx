@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Link } from "../router";
 import type { User } from "../types";
 import AuthCard from "./AuthCard";
@@ -12,6 +13,15 @@ interface Props {
 /** Sign in or create an account, on a page of its own. */
 export default function AuthPage({ mode, reason, onSignedIn }: Props) {
   return (
+    <AuthShell>
+      <AuthCard key={mode} onSignedIn={onSignedIn} reason={reason} initialMode={mode} />
+    </AuthShell>
+  );
+}
+
+/** The sign-in page's frame, also used by the email link pages. */
+export function AuthShell({ children }: { children: ReactNode }) {
+  return (
     <div className="auth-page">
       <header className="auth-top">
         <Link to="/" className="brand">
@@ -25,9 +35,7 @@ export default function AuthPage({ mode, reason, onSignedIn }: Props) {
           back to the library
         </Link>
       </header>
-      <main className="auth-main">
-        <AuthCard key={mode} onSignedIn={onSignedIn} reason={reason} initialMode={mode} />
-      </main>
+      <main className="auth-main">{children}</main>
     </div>
   );
 }

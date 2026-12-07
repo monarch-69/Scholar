@@ -3,6 +3,7 @@ import AccountDialog from "./components/AccountDialog";
 import AskPanel from "./components/AskPanel";
 import AuthPage from "./components/AuthPage";
 import BrandMark from "./components/BrandMark";
+import { ConfirmEmailPage, ResetPage, VerifyPage } from "./components/EmailPages";
 import EvalResults from "./components/EvalResults";
 import FeedbackDialog from "./components/FeedbackDialog";
 import HeroDemo from "./components/HeroDemo";
@@ -128,7 +129,7 @@ export default function App() {
 
   // The library: everything you can see when signed in, or the public list.
   useEffect(() => {
-    if (user === undefined) return;
+    if (user === undefined || user?.email_verified === false) return;
     const controller = new AbortController();
     (user ? getAllPapers(controller.signal) : getPublicLibrary(controller.signal))
       .then(setPapers)
@@ -180,6 +181,14 @@ export default function App() {
     navigate(route.page === "signin" ? route.next : "/", { replace: true });
   }
 
+  /** After the emailed link is clicked: ask the server again, then go in. */
+  function refreshUser() {
+    getMe()
+      .then(setUser)
+      .catch(() => {})
+      .finally(() => navigate("/", { replace: true }));
+  }
+
   async function onSignOut() {
     await signOut();
     setUser(null);
@@ -206,6 +215,9 @@ export default function App() {
   if (route.page === "signin") {
     return <AuthPage mode={route.mode} reason={authReason} onSignedIn={onSignedIn} />;
   }
+  // Pages opened from an email; they work signed in or not.
+  if (route.page === "reset") return <ResetPage token={route.token} />;
+  if (route.page === "verify") return <VerifyPage token={route.token} onVerified={refreshUser} />;
 
   const footer = (
     <footer className="footer">
@@ -239,6 +251,10 @@ export default function App() {
 
   // Signed in: a dashboard with the sidebar. The landing page's hero, how it
   // works and evaluation are for visitors only.
+  if (user?.email_verified === false) {
+    return <ConfirmEmailPage user={user} onCheck={refreshUser} onSignOut={() => void onSignOut()} />;
+  }
+
   if (user) {
     const ready = papers.filter((p) => p.status === "done");
     let page;

@@ -20,7 +20,8 @@ A web app for uploading research papers (PDFs) and asking questions about their 
 - **Semantic search** - search passages by meaning, across the library or in one paper, with no AI model involved
 - **Streaming** - tool calls and the answer stream to the browser over SSE
 - **Limits** - at most 100 people active at once (`MAX_ACTIVE_USERS`), per-user rate limits on asking, searching and uploading, and lockout after 5 wrong passwords
-- **Usage metrics** - page views, daily visitors, sign-ups, questions, answer times and errors, on a page only admins see. Visitors are counted without cookies or stored IP addresses (see below)
+- **Usage metrics** - page views, sign-ups, questions, answer times and errors, on a page only admins see. No IP addresses, cookies or visitor ids (see below)
+- **Email** - new accounts confirm their address, and a forgotten password can be reset by email. Works with any SMTP provider; off until set up (see "Email")
 - **Semantic cache** - a question very close to an earlier one about the same paper (cosine similarity >= 0.92) reuses the earlier answer
 - **Evaluation** - `eval/` holds a 71-question test set over 10 recent arXiv papers and a script that scores a running server (see [eval/README.md](eval/README.md))
 
@@ -139,7 +140,7 @@ MAX_ACTIVE_USERS=100            # people active in the last ACTIVE_WINDOW_MIN mi
 ACTIVE_WINDOW_MIN=15
 SESSION_DAYS=30                 # sliding: each day you use Scholar, the 30 days start again
 COOKIE_SECURE=                  # true/false; defaults to true when SCHOLAR_ENV=production
-TRUSTED_PROXY_HEADER=           # e.g. CF-Connecting-IP behind Cloudflare Tunnel; only trusted from 127.0.0.1
+TRUSTED_PROXY_HEADER=           # e.g. CF-Connecting-IP behind Cloudflare Tunnel; only trusted from 127.0.0.1, only used (hashed) for rate limits
 ADMIN_USERS=                    # comma-separated usernames that see the metrics and may remove any paper
 RATE_ASK=12/60,300/86400        # count/seconds, per user
 RATE_SEARCH=30/60,1000/86400
@@ -206,9 +207,9 @@ Check your changes with `npm run lint` and `npm run build`.
 3. Run `backend/start-prod.sh` and point the tunnel at `http://127.0.0.1:8000`.
 4. Logs go to the terminal and to `backend/logs/scholar.log` (10 files of 10 MB,
    oldest dropped; set `LOG_FILE` to move it). Every request has one line with
-   its status, time, real IP and user; sign-ins, lockouts, rate limits, uploads,
-   removals, answers and crashes have their own. Passwords, session tokens and
-   question text are never logged. A PDF still indexing after a minute is
+   its status, time and user (never an IP); sign-ins, lockouts, rate limits, uploads,
+   removals, answers, emails sent and crashes have their own. Passwords, session
+   and email-link tokens, email addresses and question text are never logged. A PDF still indexing after a minute is
    reported every minute, so a stuck one is easy to spot.
 
 ## Changing a paper's details in Postgres
@@ -233,16 +234,35 @@ but that isn't needed.
 ## Usage metrics
 
 Admins (users in `ADMIN_USERS`) get a **Metrics** page in the sidebar:
-people active now, daily visitors, page views, sign-ups, questions, answer
-times, failed answers, searches, uploads, referring sites, and which model
-answered.
+people active now, page views, sign-ups, questions, answer times, failed
+answers, searches, uploads, referring sites, and which model answered.
 
-Visitors are counted the way privacy-friendly analytics tools do it. Each page
-view gets an id made by hashing a secret that changes every day together with
-the IP address and browser. No cookie is set, the IP address itself is never
-stored, and old secrets are deleted, so nobody can be followed from one day to
-the next. Browsers that send Do Not Track or Global Privacy Control, and known
-bots, aren't counted. Events older than `METRICS_RETENTION_DAYS` are deleted.
+Scholar never stores or logs IP addresses, and sets no tracking cookie, so it
+counts page views, not unique visitors. Browsers that send Do Not Track or
+Global Privacy Control, and known bots, aren't counted. Events older than
+`METRICS_RETENTION_DAYS` are deleted. The only use of an IP is the sign-in and
+sign-up rate limits: it is turned at once into a keyed hash whose key lives in
+memory only, and that hash is all the limiter keeps.
+
+## Email
+
+Set these in `backend/.env` and restart:
+
+```
+SMTP_HOST=smtp.gmail.com        # or your provider's (Brevo, Resend, Mailgun, SES...)
+SMTP_PORT=587                   # 587 = STARTTLS, 465 = TLS
+SMTP_USER=you@gmail.com
+SMTP_PASSWORD=...               # for Gmail, an app password (Google account > Security > App passwords)
+MAIL_FROM=Scholar <you@gmail.com>
+PUBLIC_URL=https://your.domain  # links in emails point here
+```
+
+Then new accounts get a link to confirm their email and can't use Scholar
+until they do (accounts made before email was set up count as confirmed), and
+"Forgot password?" on the sign-in page sends a reset link. Links are single
+use: confirm links last 24 hours, reset links 30 minutes, and only their hash
+is stored. A reset signs the account out everywhere. Without these settings
+email is off: no confirmation, no reset.
 
 ## Security notes
 
