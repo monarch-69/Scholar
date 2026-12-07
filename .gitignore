@@ -24,3 +24,6 @@ dist
 # evaluation downloads
 eval/pdfs/
 !.env.example
+
+# other files
+*.pass
