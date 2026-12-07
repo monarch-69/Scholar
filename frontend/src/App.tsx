@@ -252,7 +252,7 @@ export default function App() {
   // Signed in: a dashboard with the sidebar. The landing page's hero, how it
   // works and evaluation are for visitors only.
   if (user?.email_verified === false) {
-    return <ConfirmEmailPage user={user} onCheck={refreshUser} onSignOut={() => void onSignOut()} />;
+    return <ConfirmEmailPage user={user} onConfirmed={setUser} onSignOut={() => void onSignOut()} />;
   }
 
   if (user) {

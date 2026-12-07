@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import type { Paper } from "../types";
+import Modal from "./Modal";
 
 interface Props {
   papers: Paper[];
@@ -65,6 +66,7 @@ function matches(p: Paper, words: string[]): boolean {
 export default function Library({ papers, signedIn, onOpen, onFindRelated, onRemove, onReview, own, search }: Props) {
   const [filter, setFilter] = useState("");
   const [showAll, setShowAll] = useState(false);
+  const [searching, setSearching] = useState(false);
 
   const { mine, ready, hidden } = useMemo(() => {
     const words = filter.toLowerCase().split(/\s+/).filter(Boolean);
@@ -107,11 +109,20 @@ export default function Library({ papers, signedIn, onOpen, onFindRelated, onRem
             </button>
           </div>
           {search && (
-            <div className="lib-semantic">
-              <p className="lib-find-title">Search inside the papers</p>
-              <p className="lib-find-sub">Finds passages by meaning. Nothing is written by AI: every result is the paper's own text.</p>
-              {search}
+            <div className="lib-find lib-semantic">
+              <div>
+                <p className="lib-find-title">Search inside the papers</p>
+                <p className="lib-find-sub">Finds passages by meaning. Nothing is written by AI: every result is the paper's own text.</p>
+              </div>
+              <button className="btn btn-quiet" type="button" onClick={() => setSearching(true)} aria-haspopup="dialog">
+                Search passages
+              </button>
             </div>
+          )}
+          {searching && (
+            <Modal title="Search inside the papers" onClose={() => setSearching(false)} className="search-dialog">
+              {search}
+            </Modal>
           )}
           <p className="lib-or" role="separator">
             <span>or</span>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
-import { resendConfirmation, resetPassword, verifyEmail } from "../api";
+import { getMe, resendConfirmation, resetPassword, verifyEmail } from "../api";
 import { Link } from "../router";
 import type { User } from "../types";
 import { AuthShell } from "./AuthPage";
@@ -111,10 +111,30 @@ export function VerifyPage({ token, onVerified }: { token: string; onVerified: (
 }
 
 /** Shown after sign-up until the emailed link is clicked. */
-export function ConfirmEmailPage({ user, onCheck, onSignOut }: { user: User; onCheck: () => void; onSignOut: () => void }) {
+export function ConfirmEmailPage({ user, onConfirmed, onSignOut }: {
+  user: User;
+  onConfirmed: (user: User) => void;
+  onSignOut: () => void;
+}) {
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  async function check() {
+    setBusy(true);
+    setError(null);
+    try {
+      const fresh = await getMe();
+      if (fresh === null) setError("You're signed out. Sign in again.");
+      else if (fresh.email_verified === false) {
+        setNote("Not confirmed yet. Open the link in the email we sent (check spam too), or send a new one.");
+      } else onConfirmed(fresh);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function resend() {
     setBusy(true);
@@ -133,7 +153,9 @@ export function ConfirmEmailPage({ user, onCheck, onSignOut }: { user: User; onC
     <Card title="Confirm your email" sub={<>We sent a link to <b>{user.email}</b>. Click it to start using Scholar.</>}>
       {note && <p className="auth-ok" role="status">{note}</p>}
       {error && <p className="auth-error" role="alert">{error}</p>}
-      <button className="btn btn-primary auth-submit" type="button" onClick={onCheck}>I've confirmed it</button>
+      <button className="btn btn-primary auth-submit" type="button" onClick={() => void check()} disabled={busy}>
+        I've confirmed it
+      </button>
       <div className="auth-links">
         <button type="button" className="btn-text" onClick={() => void resend()} disabled={busy}>Send the link again</button>
         <button type="button" className="btn-text" onClick={onSignOut}>Sign out</button>

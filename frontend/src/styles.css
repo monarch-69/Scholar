@@ -1049,9 +1049,9 @@ kbd { font-family: var(--mono); font-size: 10px; padding: 0 4px; border: 1px sol
 /* Room for the collapsed rail only: expanding opens over the page, nothing moves. */
 .dash-main { margin-left: calc(var(--side-x) + 56px); min-width: 0; }
 .dash-page { min-height: 100dvh; display: flex; flex-direction: column; }
-.dash-page > .wrap { flex: 1; width: 100%; padding-top: var(--dash-top); padding-bottom: 72px; }
+.dash-page > .wrap { flex: 1; width: 100%; padding-top: var(--dash-top); padding-bottom: 24px; }
 /* The footer runs the full width, under the rail's column too. */
-.dash-page .footer { margin-left: calc(-1 * (var(--side-x) + 56px)); }
+.dash-page .footer { margin: 0 0 0 calc(-1 * (var(--side-x) + 56px)); }
 
 .side {
   position: fixed; top: var(--dash-top); left: var(--side-x); z-index: 40;
@@ -1108,9 +1108,10 @@ kbd { font-family: var(--mono); font-size: 10px; padding: 0 4px; border: 1px sol
   pointer-events: none; z-index: 30;
 }
 
-.lib-semantic { margin-top: 14px; }
+.lib-semantic { margin-top: 12px; }
+.search-dialog { width: min(860px, 100%); max-height: 86vh; overflow-y: auto; }
+.search-dialog .search-panel { padding: 0; margin-top: 18px; background: none; border: none; box-shadow: none; }
 .lib-more { display: flex; margin: 22px auto 0; }
-.lib-semantic .search-panel { margin-top: 12px; }
 .conv-meta { display: inline-flex; align-items: center; gap: 14px; }
 
 /* Responsive */
