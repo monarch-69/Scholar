@@ -179,6 +179,9 @@ def library_changed(app: FastAPI, paper_id: str | None = None) -> None:
 
 # Indexing job
 
+# Seconds between "still indexing" warnings for a slow or stuck PDF.
+WATCH_EVERY = 60
+
 async def indexer_bg_worker(
     app: FastAPI, paper_id: str, paper_title: str, content: bytes, needs_summary: bool = False
 ) -> None:
@@ -190,11 +193,21 @@ async def indexer_bg_worker(
     When the uploader gave no summary, one is suggested and the paper waits
     in 'review' until they accept it. Only then does it join the library.
     """
+    started = time.monotonic()
     try:
         async with app.state.index_slots:
-            result = await asyncio.to_thread(
+            logger.info("Indexing %s (%r, %d KB)", paper_id, paper_title, len(content) // 1024)
+            job = asyncio.ensure_future(asyncio.to_thread(
                 build_index, app.state.vector_store, paper_id, paper_title, pdf_content=content
-            )
+            ))
+            # shortcut: a hung PDF parser can't be stopped from here, only reported; parse in a
+            # subprocess with a timeout if this shows up in the logs.
+            while not job.done():
+                await asyncio.wait({job}, timeout=WATCH_EVERY)
+                if not job.done():
+                    logger.warning("Paper %s still indexing after %ds; the PDF may be stuck",
+                                   paper_id, time.monotonic() - started)
+            result = job.result()
         summary = await suggest_summary(app.state.llms, paper_title, result.lead_text) if needs_summary else None
         async with app.state.meta_db.connection() as connection:
             if needs_summary:
@@ -211,6 +224,7 @@ async def indexer_bg_worker(
         if not needs_summary:
             library_changed(app)
         app.state.metrics.record("index_done", value=result.chunks)
+        logger.info("Indexed %s: %d passages in %.1fs", paper_id, result.chunks, time.monotonic() - started)
     except Exception as exc:
         # Only messages we wrote ourselves are shown to the user; anything
         # else could leak details about the server.

@@ -1,7 +1,9 @@
 """Scholar's API server."""
 import asyncio
 import logging
+import logging.handlers
 import os
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -21,12 +23,20 @@ from routers.auth import router as auth_router
 from routers.library import router as library_router
 from routers.metrics import router as metrics_router
 from routers.research import router as research_router
-from security import current_user, set_session_cookie
+from security import client_ip, current_user, set_session_cookie
 from utils import CatalogCache, SemanticCache, load_config
 from vector_store import create_vector_handle
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+# Also to a file, so nothing is lost when the terminal closes: 10 files of 10 MB.
+_LOG_FILE = Path(os.getenv("LOG_FILE") or Path(__file__).resolve().parent / "logs" / "scholar.log")
+_LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
+_file_log = logging.handlers.RotatingFileHandler(_LOG_FILE, maxBytes=10 * 1024 * 1024, backupCount=10, encoding="utf-8")
+_file_log.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
+logging.getLogger().addHandler(_file_log)
+logging.getLogger("uvicorn.error").addHandler(_file_log)    # server start/stop and bad HTTP requests
 logger = logging.getLogger("scholar")
+access_log = logging.getLogger("scholar.access")
 # These log every HTTP call (each embedding request to Ollama, for one).
 for noisy in ("httpx", "httpcore", "chromadb"):
     logging.getLogger(noisy).setLevel(logging.WARNING)
@@ -150,6 +160,7 @@ class BodySizeLimit:
         limit = _upload_limit() if scope["path"] == _UPLOAD_PATH else _JSON_BODY_LIMIT
         declared = dict(scope["headers"]).get(b"content-length")
         if declared is not None and declared.isdigit() and int(declared) > limit:
+            logger.warning("Refused a %s-byte body for %s", declared.decode(), scope["path"])
             return await self._reject(send)
 
         received = 0
@@ -173,6 +184,7 @@ class BodySizeLimit:
         try:
             await self.app(scope, limited_receive, tracking_send)
         except _TooLarge:
+            logger.warning("Cut off a body over %d bytes for %s", limit, scope["path"])
             if not started:
                 await self._reject(send)
 
@@ -191,9 +203,22 @@ async def security_middleware(request: Request, call_next):
         origin = request.headers.get("origin")
         same_site = origin is not None and urlsplit(origin).netloc == request.headers.get("host")
         if origin is not None and origin not in CORS_ORIGINS and not same_site:
+            logger.warning("Blocked %s %r from origin %r (ip %s)", request.method, request.url.path, origin, client_ip(request))
             return JSONResponse({"detail": "Request blocked: unknown origin."}, status_code=403)
 
-    response = await call_next(request)
+    started = time.monotonic()
+    try:
+        response = await call_next(request)
+    except _TooLarge:
+        raise                   # BodySizeLimit logs and answers it
+    except Exception:
+        logger.exception("%s %r crashed (ip %s)", request.method, request.url.path, client_ip(request))
+        raise
+    # One line per request. Paths are repr()'d so a crafted URL can't fake log lines.
+    user = getattr(request.state, "user", None)
+    level = logging.ERROR if response.status_code >= 500 else logging.WARNING if response.status_code >= 400 else logging.INFO
+    access_log.log(level, "%s %r %d %dms ip=%s user=%s", request.method, request.url.path, response.status_code,
+                   (time.monotonic() - started) * 1000, client_ip(request), user.username if user else "-")
 
     renew = getattr(request.state, "renew_session", None)
     if renew:

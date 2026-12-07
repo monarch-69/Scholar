@@ -27,3 +27,6 @@ eval/pdfs/
 
 # other files
 *.pass
+
+# server logs
+*/logs

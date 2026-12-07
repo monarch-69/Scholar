@@ -17,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import ipaddress
+import logging
 import os
 import re
 import secrets
@@ -45,6 +46,7 @@ USERNAME_RE = re.compile(r"^[A-Za-z0-9_.-]{3,32}$")
 EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,63}$")
 PASSWORD_MIN, PASSWORD_MAX = 10, 128
 
+logger = logging.getLogger("scholar.security")
 _hasher = PasswordHasher()
 # A wrong username is checked against this hash, so it takes as long as a
 # wrong password and timing doesn't reveal which accounts exist.
@@ -189,6 +191,7 @@ class RateLimiter:
                     oldest = t
                 if recent >= count:
                     retry = int(seconds - (now - oldest)) + 1
+                    logger.warning("Rate limit %s (%d per %ds) hit by %s", bucket, count, seconds, key)
                     raise HTTPException(
                         status_code=429,
                         detail=f"Too many requests. Please try again in {_human(retry)}.",
@@ -254,6 +257,7 @@ class ActiveUsers:
         with self._lock:
             self._prune(now)
             if user_id not in self._seen and len(self._seen) >= self.limit:
+                logger.warning("Scholar is full (%d active): turned away user %s", len(self._seen), user_id)
                 raise HTTPException(
                     status_code=503,
                     detail=f"Scholar is full right now ({self.limit} people are using it). Please try again in a few minutes.",
@@ -313,7 +317,9 @@ async def lookup_session(request: Request) -> User | None:
                 (session_expiry(), digest),
             )
             request.state.renew_session = token
-    return User(str(row[0]), row[1], row[2], row[4])
+    user = User(str(row[0]), row[1], row[2], row[4])
+    request.state.user = user          # for the request log
+    return user
 
 
 def is_admin_name(username: str) -> bool:
@@ -333,7 +339,6 @@ async def current_user(request: Request) -> User:
     if user is None:
         raise HTTPException(status_code=401, detail="Please sign in to continue.")
     active_users.admit(user.user_id)
-    request.state.user = user
     return user
 
 

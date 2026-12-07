@@ -1,4 +1,5 @@
 """Page-view counting (public) and the metrics summary (admins only)."""
+import logging
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, Request, Response
@@ -8,6 +9,7 @@ from metrics import Metrics, is_bot, opted_out, referrer_host
 from security import User, active_users, admin_user, client_ip, limiter
 
 router = APIRouter(tags=["metrics"])
+logger = logging.getLogger("scholar.metrics")
 
 
 class VisitBody(BaseModel):
@@ -36,6 +38,7 @@ async def metrics_summary(
     days: Annotated[int, Query(ge=1, le=365)] = 30,
 ) -> dict:
     metrics: Metrics = request.app.state.metrics
+    logger.info("Metrics viewed by %s (%d days)", _admin.username, days)
     summary = await metrics.summary(days)
     summary["active_now"] = active_users.count()
     summary["capacity"] = active_users.limit

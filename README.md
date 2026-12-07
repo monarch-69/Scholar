@@ -204,6 +204,12 @@ Check your changes with `npm run lint` and `npm run build`.
    Sign up your own account, then add `ADMIN_USERS=<your username>` and restart.
    Names in `ADMIN_USERS` can't be signed up, so nobody can claim one first.
 3. Run `backend/start-prod.sh` and point the tunnel at `http://127.0.0.1:8000`.
+4. Logs go to the terminal and to `backend/logs/scholar.log` (10 files of 10 MB,
+   oldest dropped; set `LOG_FILE` to move it). Every request has one line with
+   its status, time, real IP and user; sign-ins, lockouts, rate limits, uploads,
+   removals, answers and crashes have their own. Passwords, session tokens and
+   question text are never logged. A PDF still indexing after a minute is
+   reported every minute, so a stuck one is easy to spot.
 
 ## Changing a paper's details in Postgres
 

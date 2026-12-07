@@ -7,6 +7,7 @@ admin) can remove one.
 import asyncio
 import hashlib
 import json
+import logging
 import time
 import uuid
 from math import ceil
@@ -205,6 +206,7 @@ async def index_research_paper(
     # Trust the bytes, not the file name or the browser's content type:
     # every PDF starts with "%PDF-" (some have a little junk before it).
     if b"%PDF-" not in file_content[:1024]:
+        logger.warning("Upload by %s refused: not a PDF (%d bytes)", user.username, size_bytes)
         raise HTTPException(status_code=422, detail="That file isn't a PDF.")
 
     paper_title = paper_title.strip()
@@ -247,6 +249,7 @@ async def index_research_paper(
 
     bg_worker.add_task(indexer_bg_worker, request.app, paper_id, paper_title, file_content, summary is None)
     request.app.state.metrics.record("upload", user_id=user.user_id, value=size_bytes)
+    logger.info("Upload %s by %s: %r, %d KB", paper_id, user.username, paper_title, size_bytes // 1024)
     return {"paper_id": paper_id, "status": "processing"}
 
 
@@ -317,6 +320,7 @@ async def clear_history(connection: Connection, user: CurrentUser, paper_id: str
         (user.user_id, pid),
     )
     await connection.commit()
+    logger.info("Chat history cleared by %s for %s", user.username, pid or "library mode")
     return Response(status_code=204)
 
 
@@ -358,6 +362,7 @@ async def save_summary(
     )
     await connection.commit()
     library_changed(request.app, paper_id)
+    logger.info("Summary of %s accepted by %s%s", paper_id, user.username, "" if _owner(state, user) else " (admin)")
     return {"paper_id": paper_id, "status": "done", "summary": summary}
 
 
@@ -384,6 +389,7 @@ async def remove_paper(request: Request, paper_id: str, connection: Connection, 
     await connection.execute("DELETE FROM paper_store WHERE paper_id = %s", (paper_id,))
     await connection.commit()
     library_changed(request.app, paper_id)
+    logger.info("Paper %s removed by %s%s", paper_id, user.username, "" if _owner(state, user) else " (admin)")
     return Response(status_code=204)
 
 
@@ -430,6 +436,7 @@ async def semantic_search(request: Request, body: SearchRequest, user: CurrentUs
         if len(results) >= body.k:
             break
     request.app.state.metrics.record("search", user_id=user.user_id, value=len(results))
+    logger.info("Search by %s: %d results", user.username, len(results))
     return {"query": query, "results": results}
 
 
@@ -461,6 +468,7 @@ async def ask_papers(request: Request, body: AskRequest, user: CurrentUser) -> S
 
     if cached_answer is not None:
         metrics.record("ask", user_id=user.user_id, value=time.monotonic() - started, detail="cache")
+        logger.info("Answer for %s on %s: from the cache", user.username, paper_id or "library")
 
         async def cached_stream():
             yield _sse("token", cached_answer)
@@ -529,6 +537,9 @@ async def ask_papers(request: Request, body: AskRequest, user: CurrentUser) -> S
         elif answer:
             cache.store(question_vec, scope, answer, sources)
             await _save_turn(app, user.user_id, paper_id, body.question, answer, sources, used_model)
+        logger.log(logging.WARNING if last_exc else logging.INFO, "Answer for %s on %s: %s, %d sources, %.1fs",
+                   user.username, paper_id or "library",
+                   f"failed ({type(last_exc).__name__})" if last_exc else used_model, len(sources), time.monotonic() - started)
         metrics.record("ask", user_id=user.user_id, value=time.monotonic() - started,
                        detail=used_model if last_exc is None else "error")
         # Always end with "done", so the browser leaves its busy state.

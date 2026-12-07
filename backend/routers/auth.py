@@ -1,4 +1,5 @@
 """Sign up, sign in, sign out, and "who am I"."""
+import logging
 from datetime import UTC, datetime
 from typing import Annotated
 
@@ -28,6 +29,7 @@ from security import (
 )
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+logger = logging.getLogger("scholar.auth")
 
 _BAD_LOGIN = "Wrong username, email or password."
 
@@ -72,6 +74,7 @@ async def signup(body: SignupBody, request: Request, response: Response) -> dict
     # An admin name is only listed after its account exists, so a free one
     # here means someone else is trying to take it.
     if is_admin_name(body.username):
+        logger.warning("Sign-up refused: %r is an admin name (ip %s)", body.username, client_ip(request))
         raise HTTPException(status_code=409, detail="That username or email is already registered.")
     user_id = str(uuid7())
     email = body.email.lower()
@@ -84,9 +87,11 @@ async def signup(body: SignupBody, request: Request, response: Response) -> dict
             )
     except UniqueViolation:
         active_users.release(user_id)
+        logger.info("Sign-up refused: username or email taken (ip %s)", client_ip(request))
         raise HTTPException(status_code=409, detail="That username or email is already registered.") from None
     await _open_session(request, response, user_id)
     request.app.state.metrics.record("signup", user_id=user_id)
+    logger.info("Signed up: %s (ip %s)", body.username, client_ip(request))
     return _user_json(body.username, email, datetime.now(UTC))
 
 
@@ -105,27 +110,39 @@ async def login(body: LoginBody, request: Request, response: Response) -> dict:
         )
         row = await cur.fetchone()
 
+    ip = client_ip(request)
     if row is not None and row[4]:
         # Same answer and timing as a wrong password, so a lock doesn't
         # reveal that the account exists.
         await verify_password(None, body.password)
+        logger.warning("Sign-in to locked account %s (ip %s)", row[1], ip)
         metrics.record("login_failed")
         raise HTTPException(status_code=401, detail=_BAD_LOGIN)
 
     if row is None or not await verify_password(row[3], body.password):
-        if row is not None:
+        if row is None:
+            # Not the typed text: people sometimes type a password there.
+            logger.warning("Failed sign-in: no such account (ip %s)", ip)
+        else:
             # One atomic UPDATE, so parallel guesses can't slip past the lock.
             async with request.app.state.meta_db.connection() as conn:
-                await conn.execute(
+                cur = await conn.execute(
                     """
                     UPDATE app_users SET
                         locked_until = CASE WHEN failed_logins + 1 >= %s
                                             THEN now() + make_interval(mins => %s) ELSE locked_until END,
                         failed_logins = CASE WHEN failed_logins + 1 >= %s THEN 0 ELSE failed_logins + 1 END
                     WHERE user_id = %s
+                    RETURNING locked_until > now()
                     """,
                     (LOCKOUT_FAILURES, LOCKOUT_MINUTES, LOCKOUT_FAILURES, row[0]),
                 )
+                locked = (await cur.fetchone() or (False,))[0]
+            if locked:
+                logger.warning("Account %s locked for %d min after %d wrong passwords (last from ip %s)",
+                               row[1], LOCKOUT_MINUTES, LOCKOUT_FAILURES, ip)
+            else:
+                logger.warning("Failed sign-in: wrong password for %s (ip %s)", row[1], ip)
         metrics.record("login_failed")
         raise HTTPException(status_code=401, detail=_BAD_LOGIN)
 
@@ -140,6 +157,7 @@ async def login(body: LoginBody, request: Request, response: Response) -> dict:
         )
     await _open_session(request, response, user_id)
     metrics.record("login", user_id=user_id)
+    logger.info("Signed in: %s (ip %s)", row[1], ip)
     return _user_json(row[1], row[2], row[5])
 
 
@@ -154,6 +172,7 @@ async def logout(request: Request) -> Response:
             row = await cur.fetchone()
         if row:
             active_users.release(str(row[0]))
+            logger.info("Signed out: user %s", row[0])
     response = Response(status_code=204)
     response.delete_cookie(SESSION_COOKIE, path="/", secure=cookie_secure(), httponly=True, samesite="lax")
     return response
