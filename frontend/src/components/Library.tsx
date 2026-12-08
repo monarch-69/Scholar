@@ -158,12 +158,12 @@ export default function Library({ papers, signedIn, onOpen, onFindRelated, onRem
       {papers.length === 0 ? (
         <div className="paper lib-empty">
           <p>
-            <b>{own ? "You haven't added a paper yet." : "The library is empty."}</b>
+            <b>{own ? "You haven't added a paper yet." : "The library is empty for now."}</b>
             {own
               ? " Add a PDF and it shows up here while it indexes."
               : signedIn
                 ? " Add one from Your papers."
-                : " Sign in and add the first paper."}
+                : " Check back soon."}
           </p>
         </div>
       ) : mine.length + ready.length === 0 ? (

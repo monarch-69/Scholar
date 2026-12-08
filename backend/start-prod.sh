@@ -5,7 +5,7 @@
 # cache live in this process's memory; several workers would each keep their
 # own copy and let in more people than intended.
 #
-# Requests are logged by the app itself (with the real visitor IP and user),
+# Requests are logged by the app itself (with the user, never the IP),
 # to the terminal and to logs/scholar.log, so uvicorn's own access log is off.
 #
 # Build the frontend first:  (cd ../frontend && npm ci && npm run build)

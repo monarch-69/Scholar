@@ -150,19 +150,23 @@ export default function MetricsPanel() {
   const [days, setDays] = useState<(typeof RANGES)[number]>(30);
   const [data, setData] = useState<AdminMetrics | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [reloads, setReloads] = useState(0);   // bumped by Refresh to fetch again
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     const c = new AbortController();
     setError(null);
+    setBusy(true);
     getAdminMetrics(days, c.signal)
       .then(setData)
       .catch((e: unknown) => {
         if (!(e instanceof DOMException && e.name === "AbortError")) {
           setError(e instanceof Error ? e.message : "Couldn't load the metrics.");
         }
-      });
+      })
+      .finally(() => { if (!c.signal.aborted) setBusy(false); });
     return () => c.abort();
-  }, [days]);
+  }, [days, reloads]);
 
   const filled = useMemo(() => (data ? fillDays(data.daily, data.days) : []), [data]);
 
@@ -173,12 +177,17 @@ export default function MetricsPanel() {
           <h3 className="eval-title">Usage</h3>
           <p className="eval-sub">Only admins see this. Days are UTC.</p>
         </div>
-        <div className="auth-tabs metrics-range" role="tablist" aria-label="Time range">
-          {RANGES.map((r) => (
-            <button key={r} type="button" role="tab" aria-selected={days === r} className={days === r ? "on" : ""} onClick={() => setDays(r)}>
-              {r} days
-            </button>
-          ))}
+        <div className="metrics-actions">
+          <button type="button" className="btn btn-quiet btn-sm" onClick={() => setReloads((n) => n + 1)} disabled={busy}>
+            {busy ? "Refreshing…" : "Refresh"}
+          </button>
+          <div className="auth-tabs metrics-range" role="tablist" aria-label="Time range">
+            {RANGES.map((r) => (
+              <button key={r} type="button" role="tab" aria-selected={days === r} className={days === r ? "on" : ""} onClick={() => setDays(r)}>
+                {r} days
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 

@@ -210,7 +210,7 @@ button { cursor: pointer; }
 .hero-lede { font-size: 19px; line-height: 1.6; color: var(--text); max-width: 40ch; margin: 0 0 34px; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; }
 .hero-note { font-family: var(--mono); font-size: 12px; color: var(--dim); margin: 20px 0 0; }
-.beta-note { max-width: 52ch; margin: 18px 0 0; padding: 10px 14px; border-left: 2px solid var(--amber); background: rgba(255, 255, 255, 0.03); font-size: 14.5px; line-height: 1.5; color: var(--dim); }
+.beta-note { max-width: 52ch; margin: 18px 0 0; padding: 10px 14px; border-left: 2px solid var(--amber); background: var(--paper); font-size: 14.5px; line-height: 1.5; color: var(--dim); }
 .beta-note b { color: var(--white); font-weight: 600; }
 .dialog-lede a { color: var(--white); }
 
@@ -1008,6 +1008,7 @@ kbd { font-family: var(--mono); font-size: 10px; padding: 0 4px; border: 1px sol
 /* Metrics (admins) */
 .metrics-card { padding: 28px 32px 26px; }
 .metrics-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; }
+.metrics-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .metrics-range { width: 270px; flex: none; grid-template-columns: repeat(3, 1fr); }
 .mtiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin: 22px 0 0; }
 .mtile { background: var(--paper-2); border: 1px solid var(--border); border-radius: 4px; padding: 12px 14px; }
