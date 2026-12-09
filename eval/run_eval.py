@@ -99,16 +99,26 @@ class Scholar:
         self.c = httpx.Client(base_url=base.rstrip("/"), timeout=httpx.Timeout(120, connect=10))
 
     def _send(self, method: str, url: str, **kw) -> httpx.Response:
-        """One request, waiting out 429/503 (rate limit or capacity) as the server asks."""
-        for _ in range(30):
-            r = self.c.request(method, url, **kw)
+        """One request, waiting out 429/503 (rate limit or capacity) as the server asks,
+        and gateway errors or dropped connections (a busy or restarting server behind a proxy)."""
+        for attempt in range(30):
+            try:
+                r = self.c.request(method, url, **kw)
+            except httpx.TransportError as exc:
+                log(f"    connection problem ({type(exc).__name__}), retrying in 30s")
+                time.sleep(30)
+                continue
             if r.status_code in (429, 503) and "retry-after" in r.headers:
                 wait = min(int(r.headers["retry-after"]) + 1, 900)
                 log(f"    server says wait {wait}s ({r.json().get('detail', r.status_code)})")
                 time.sleep(wait)
                 continue
+            if r.status_code in (502, 504, 520, 521, 522, 523, 524) and method == "GET":
+                log(f"    server busy or restarting ({r.status_code}), retrying in 30s")
+                time.sleep(30)
+                continue
             return r
-        raise RuntimeError(f"gave up on {url} after repeated rate limits")
+        raise RuntimeError(f"gave up on {url} after repeated rate limits or server errors")
 
     def sign_in(self, user: str, email: str, password: str) -> None:
         r = self._send("POST", "/auth/login", json={"identifier": user, "password": password})
@@ -215,27 +225,31 @@ def pdf_text(path: Path) -> str:
 
 def ensure_indexed(api: Scholar, paper: dict, pdf: Path) -> str | None:
     def find():
+        """(paper_id, status) of this paper if it's in the library, else (None, None)."""
         for p in api.papers():
-            if p["paper_title"].strip().lower() == paper["title"].strip().lower() and p["status"] == "done":
-                return p["paper_id"]
-        return None
+            if p["paper_title"].strip().lower() == paper["title"].strip().lower() and p["status"] != "failed":
+                return p["paper_id"], p["status"]
+        return None, None
 
-    pid = find()
-    if pid:
+    pid, status = find()
+    if status == "done":
         log(f"  already in the library: {paper['key']}")
         return pid
-    code, body = api.upload(pdf, paper["title"], paper["authors"], paper.get("topic", ""))
-    if code == 409:
-        pid = find()
-        if pid:
-            return pid
-        log(f"  ! {paper['key']}: the same PDF is in the library under another title. Remove it or rename it, then rerun.")
-        return None
-    if code != 202:
-        log(f"  ! {paper['key']}: upload failed: {code} {body}")
-        return None
-    pid = body["paper_id"]
-    deadline = time.monotonic() + 900
+    if pid:
+        log(f"  still indexing from an earlier run: {paper['key']}")
+    else:
+        code, body = api.upload(pdf, paper["title"], paper["authors"], paper.get("topic", ""))
+        if code == 409:
+            pid, status = find()
+            if not pid:
+                log(f"  ! {paper['key']}: the same PDF is in the library under another title. Remove it or rename it, then rerun.")
+                return None
+        elif code != 202:
+            log(f"  ! {paper['key']}: upload failed: {code} {body}")
+            return None
+        else:
+            pid = body["paper_id"]
+    deadline = time.monotonic() + 3600  # a small CPU-only server can take many minutes per paper
     while time.monotonic() < deadline:
         st = api.status(pid)
         if st["status"] == "done":
