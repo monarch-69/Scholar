@@ -15,39 +15,45 @@ papers.
 
 ## The papers
 
-Ten recent papers (January to June 2026) from arXiv, chosen to fit what
-Scholar is for. There are three groups, so the "find related papers" questions
-have a real answer:
+Ten papers (2025 to 2026) chosen to fit what Scholar is for, in four groups,
+so the "find related papers" questions have a real answer. **Every paper allows
+sharing (CC BY 4.0)**, so they can sit in Scholar's public library:
 
-| Key | Paper | Group |
-|---|---|---|
-| `rust-swe` | Evaluating and Improving Automated Repository-Level Rust Issue Resolution with LLM-based Agents (2602.22764) | LLMs + Rust |
-| `crypto-rust` | An Empirical Security Evaluation of LLM-Generated Cryptographic Rust Code (2604.27001) | LLMs + Rust |
-| `crate-hallucination` | When LLMs Invent Rust Crates (2606.08444) | LLMs + Rust |
-| `agencybench` | AgencyBench (2601.11044) | LLM agents |
-| `general-agentbench` | Evaluating Test-Time Scaling of General LLM Agents (2602.18998) | LLM agents |
-| `r2rag` | RMIT-ADM+S at the MMU-RAG NeurIPS 2025 Competition (2602.20735) | RAG |
-| `rt4chart` | RT4CHART: Retromorphic Testing for Hallucination Detection in RAG (2603.27752) | RAG |
-| `egc` | Evidence Graph Consistency in RAG (2606.06748) | RAG |
-| `rpc-bench` | RPC-Bench: Research Paper Comprehension (2601.14289) | Paper QA |
-| `papermind` | PaperMind (2604.21304) | Paper QA |
+| Key | Paper | Group | Source and licence |
+|---|---|---|---|
+| `rust-swe` | Evaluating and Improving Automated Repository-Level Rust Issue Resolution with LLM-based Agents | LLMs + Rust | arXiv 2602.22764, CC BY 4.0 |
+| `sactor` | SACTOR: LLM-Driven Correct and Idiomatic C to Rust Translation | LLMs + Rust | ACL 2026 `2026.acl-long.28` |
+| `rust-doctor` | Rust-doctor: Rust Ownership and Lifetime Repair | LLMs + Rust | Findings EMNLP 2025 `2025.findings-emnlp.179` |
+| `acebench` | ACEBench: A Comprehensive Evaluation of LLM Tool Usage | LLM agents | Findings EMNLP 2025 `2025.findings-emnlp.697` |
+| `trident` | Agent-Trident: Tool-Use Hallucination in LLM Agents | LLM agents | Findings EMNLP 2026 `2026.findings-emnlp.1862` |
+| `rt4chart` | RT4CHART: Retromorphic Testing for Hallucination Detection in RAG | RAG | arXiv 2603.27752, CC BY 4.0 |
+| `disco-rag` | Disco-RAG: Discourse-Aware Retrieval-Augmented Generation | RAG | ACL 2026 `2026.acl-long.189` |
+| `dos-rag` | Stronger Baselines for RAG with Long-Context Language Models | RAG | EMNLP 2025 `2025.emnlp-main.1656` |
+| `rpc-bench` | RPC-Bench: Research Paper Comprehension | Paper QA | ACL 2026 `2026.acl-long.1277` |
+| `peerqa` | PeerQA: Scientific Question Answering from Peer Reviews | Paper QA | NAACL 2025 `2025.naacl-long.22` |
+
+ACL Anthology papers from ACL venues published since 2016 are CC BY 4.0; their
+PDFs are at `https://aclanthology.org/<id>.pdf`. RPC-Bench uses its ACL copy,
+because its arXiv copy has arXiv's standard licence, which only lets arXiv
+distribute it. Earlier versions of this set had seven papers without a sharing
+licence; they were replaced in version 2.0.
 
 The PDFs are **not** stored in this repo. `run_eval.py` downloads each one
-from arXiv. Licences are listed in `papers.json` as shown on arXiv; check a
-paper's own page before you reuse its text. The dataset contains only our
-questions, short reference answers in our own words, and short keyword facts
-(names and numbers). It does not copy passages from the papers.
+from arXiv or the ACL Anthology. The dataset contains only our questions,
+short reference answers in our own words, and short keyword facts (names and
+numbers). It does not copy passages from the papers. Credit the authors when
+you reuse the papers.
 
 ## The questions
 
-71 questions in 9 types:
+84 questions in 9 types:
 
 | Type | Count | What it tests |
 |---|---|---|
-| factual | 13 | A specific fact: a number, a name, a list |
-| method | 13 | How something was done |
-| results | 13 | What the paper found |
-| limitations | 6 | What the authors say the work can't do |
+| factual | 18 | A specific fact: a number, a name, a list |
+| method | 14 | How something was done |
+| results | 16 | What the paper found |
+| limitations | 10 | What the authors say the work can't do |
 | section | 2 | "Walk me through the whole X section" (uses `read_section`) |
 | unanswerable | 10 | Plausible questions the paper does not answer. Scholar should say so, not guess |
 | conversational | 6 | Greetings and questions about Scholar. No citations expected |
@@ -66,8 +72,8 @@ Each item records (see the top of `build_dataset.py`):
 
 ### How the questions were made, and how they are checked
 
-The facts come from reading each paper's arXiv page (abstract and HTML full
-text) in December 2026. The reference answers are paraphrased. Before scoring,
+The facts come from reading each paper (its arXiv or ACL Anthology full text)
+in December 2026. The reference answers are paraphrased. Before scoring,
 `run_eval.py` checks **every evidence keyword against the text of the
 downloaded PDF**. If a keyword is missing, for example because we misread a
 number or a newer version of the paper changed it, the item is **dropped and

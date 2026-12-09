@@ -29,7 +29,7 @@ A shared library of research papers you can question. Upload a PDF or explore th
 - **Logs** - one line per request plus every security event, to the terminal and a rotating file, with no IPs, passwords, tokens or email addresses (see "Deploying")
 - **Feedback** - from any page: open a GitHub issue, or email the team
 - **Semantic cache** - a question very close to an earlier one about the same paper (cosine similarity >= 0.92) reuses the earlier answer
-- **Evaluation** - `eval/` holds a 71-question test set over 10 recent arXiv papers and a script that scores a running server (see [eval/README.md](eval/README.md))
+- **Evaluation** - `eval/` holds an 84-question test set over 10 openly licensed (CC BY 4.0) papers and a script that scores a running server (see [eval/README.md](eval/README.md))
 
 ## Stack
 

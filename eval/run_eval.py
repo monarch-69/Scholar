@@ -193,9 +193,9 @@ class Scholar:
 
 def download(paper: dict, pdf_dir: Path) -> Path:
     pdf_dir.mkdir(parents=True, exist_ok=True)
-    path = pdf_dir / f"{paper['arxiv'].replace('/', '_')}.pdf"
+    path = pdf_dir / f"{paper['key']}.pdf"
     if not path.exists() or path.stat().st_size < 1000:
-        url = f"https://arxiv.org/pdf/{paper['arxiv']}"
+        url = paper.get("pdf") or f"https://arxiv.org/pdf/{paper['arxiv']}"
         log(f"  downloading {url}")
         req = urllib.request.Request(url, headers={"User-Agent": "scholar-eval/1.0 (research evaluation)"})
         with urllib.request.urlopen(req, timeout=60) as resp:
@@ -203,7 +203,7 @@ def download(paper: dict, pdf_dir: Path) -> Path:
         if not data.startswith(b"%PDF"):
             raise RuntimeError(f"{url} did not return a PDF")
         path.write_bytes(data)
-        time.sleep(3)  # be polite to arXiv
+        time.sleep(3)  # be polite to arXiv and the ACL Anthology
     return path
 
 
@@ -466,7 +466,7 @@ def main() -> None:
         try:
             pdf = download(p, Path(args.pdf_dir))
         except Exception as exc:
-            log(f"  ! {p['key']}: download failed ({exc}). Put the PDF at {Path(args.pdf_dir)}/{p['arxiv']}.pdf and rerun.")
+            log(f"  ! {p['key']}: download failed ({exc}). Put the PDF at {Path(args.pdf_dir)}/{p['key']}.pdf and rerun.")
             continue
         text_by_key[p["key"]] = pdf_text(pdf)
         pid = ensure_indexed(api, p, pdf)
