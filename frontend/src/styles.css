@@ -61,7 +61,7 @@ button { cursor: pointer; }
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   height: 40px; padding: 0 18px;
-  border-radius: 6px; border: 1px solid var(--white);
+  border: 1px solid var(--white);
   font-family: var(--mono); font-size: 13px; font-weight: 500;
   white-space: nowrap;
   transition: background 0.15s, color 0.15s, box-shadow 0.15s, transform 0.15s var(--ease);
@@ -100,7 +100,7 @@ button { cursor: pointer; }
   position: absolute; inset: 0;
   background: rgba(24, 24, 24, 0.92);
   backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--paper-edge); border-radius: 8px;
+  border: 1px solid var(--paper-edge);
   box-shadow: var(--shadow-md);
   clip-path: inset(0 0 0 0 round 8px);
   transition: clip-path 0.7s var(--ease), opacity 0.35s ease 0.35s;
@@ -110,7 +110,7 @@ button { cursor: pointer; }
   position: relative; pointer-events: auto;
   display: flex; align-items: center; gap: 22px;
   height: 56px; padding: 0 18px;
-  border: 1px solid transparent; border-radius: 8px;
+  border: 1px solid transparent;
   transition:
     transform 0.7s var(--ease),
     background 0.4s ease 0.15s, border-color 0.4s ease 0.15s, box-shadow 0.4s ease 0.15s;
