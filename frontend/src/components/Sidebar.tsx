@@ -15,7 +15,7 @@ interface Props {
 }
 
 const Icon = ({ children }: { children: ReactNode }) => (
-  <svg className="side-icon" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+  <svg className="side-icon" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor"
     strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     {children}
   </svg>

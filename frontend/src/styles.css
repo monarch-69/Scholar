@@ -31,6 +31,7 @@
 
   --serif: "CMU Serif", "Computer Modern Serif", "Latin Modern Roman", Georgia, "Times New Roman", serif;
   --mono:  "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --sans:  "Manrope", system-ui, sans-serif;
 
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   color-scheme: dark;
@@ -1047,53 +1048,53 @@ kbd { font-family: var(--mono); font-size: 10px; padding: 0 4px; border: 1px sol
 /* Dashboard (signed in): sidebar + page */
 
 /* The sidebar floats like the landing page's nav modules: 24px from the
-   left, 80% of the height, and as wide as the Scholar module (132px). */
-.dash { --side-w: 132px; --side-x: 24px; --dash-top: 44px; min-height: 100vh; min-height: 100dvh; background: var(--grad); }
+   left and 90% of the height. */
+.dash { --side-w: 240px; --side-x: 24px; --dash-top: 44px; min-height: 100vh; min-height: 100dvh; background: var(--grad); }
 .dash.collapsed { --side-w: 56px; }
 /* Room for the collapsed rail only: expanding opens over the page, nothing moves. */
 .dash-main { margin-left: calc(var(--side-x) + 56px); min-width: 0; }
 .dash-page { min-height: 100dvh; display: flex; flex-direction: column; }
 .dash-page > .wrap { flex: 1; width: 100%; padding-top: var(--dash-top); padding-bottom: 24px; }
-/* The footer runs the full width, under the rail's column too. */
-.dash-page .footer { margin: 0 0 0 calc(-1 * (var(--side-x) + 56px)); }
 
 .side {
   position: fixed; top: var(--dash-top); left: var(--side-x); z-index: 40;
-  width: var(--side-w); height: 80vh;
-  display: flex; flex-direction: column; gap: 12px;
-  padding: 0 6px 6px;
-  background: var(--paper); border: 1px solid var(--paper-edge); border-radius: 8px;
+  width: var(--side-w); height: 90vh;
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 0 8px 8px;
+  background: #111; border: 1px solid #1f1f1f; border-radius: 12px;
   box-shadow: var(--shadow-md);
+  font-family: var(--sans);
   transition: width 0.2s var(--ease);
 }
-.side-brand { justify-content: center; height: 56px; flex: none; margin: 0 -6px; border-bottom: 1px solid var(--border); }
+.side-brand { justify-content: center; height: 56px; flex: none; margin: 0 -8px; border-bottom: 1px solid #222; }
 
 .side-user {
-  display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 4px;
-  background: none; border: none; border-radius: 6px; color: inherit; text-align: left;
+  display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; padding: 6px;
+  background: none; border: none; border-radius: 8px; color: inherit; text-align: left;
 }
-.side-user:hover { background: var(--paper-3); }
+.side-user:hover { background: #1d1d1d; }
 .side-avatar {
   display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 50%;
   background: var(--white); color: #181818; font-family: var(--mono); font-size: 12.5px; font-weight: 600;
 }
-.side-who { min-width: 0; font-family: var(--mono); font-size: 12px; font-weight: 500; color: var(--white); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-who { min-width: 0; font-family: var(--sans); font-size: 14px; font-weight: 600; color: var(--white); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .account-dialog { width: min(420px, 100%); }
 .account-rows { display: grid; grid-template-columns: auto 1fr; gap: 12px 20px; margin: 20px 0 4px; }
 .account-rows dt { font-family: var(--mono); font-size: 12px; color: var(--muted); padding-top: 3px; }
 .account-rows dd { margin: 0; font-size: 16px; color: var(--white); overflow-wrap: anywhere; }
 
-.side-nav { display: flex; flex-direction: column; gap: 2px; }
-.side-foot { display: flex; flex-direction: column; gap: 2px; margin-top: auto; padding-top: 6px; border-top: 1px solid var(--border); }
+.side-nav { display: flex; flex-direction: column; gap: 4px; padding-top: 10px; border-top: 1px solid #222; }
+.side-foot { display: flex; flex-direction: column; gap: 4px; margin-top: auto; padding-top: 10px; border-top: 1px solid #222; }
 .side-item {
-  position: relative; display: flex; align-items: center; gap: 9px; width: 100%;
-  height: 36px; padding: 0 8px; border: none; border-radius: 6px; background: none;
-  font-family: var(--mono); font-size: 12px; color: var(--dim); text-align: left; white-space: nowrap;
+  position: relative; display: flex; align-items: center; gap: 12px; width: 100%;
+  height: 40px; padding: 0 10px; border: none; border-radius: 8px; background: none;
+  font-family: var(--sans); font-size: 14.5px; font-weight: 500; color: #d8d8d8; text-align: left; white-space: nowrap;
+  transition: background 0.15s, color 0.15s;
 }
-.side-item:hover { background: var(--paper-3); color: var(--white); }
-.side-item.on { background: var(--white); color: #181818; }
-.side-icon { flex: none; width: 16px; height: 16px; }
+.side-item:hover { background: #1d1d1d; color: var(--white); }
+.side-item.on { background: #2a2a2a; color: var(--white); font-weight: 600; }
+.side-icon { flex: none; width: 20px; height: 20px; }
 
 /* Collapsed: icons only. Labels stay for screen readers. */
 .dash.collapsed .side-label {
@@ -1106,9 +1107,9 @@ kbd { font-family: var(--mono); font-size: 10px; padding: 0 4px; border: 1px sol
 .dash.collapsed [data-tip]:focus-visible::after {
   content: attr(data-tip);
   position: absolute; left: calc(100% + 12px); top: 50%; transform: translateY(-50%);
-  padding: 5px 9px; border-radius: 5px; border: 1px solid var(--border-2);
-  background: #101010; color: var(--white); box-shadow: var(--shadow-sm);
-  font-family: var(--mono); font-size: 11.5px; font-weight: 400; line-height: 1.3; white-space: nowrap;
+  padding: 8px 12px; border-radius: 8px; border: 1px solid #1f1f1f;
+  background: #111; color: var(--white); box-shadow: var(--shadow-sm);
+  font-family: var(--sans); font-size: 13.5px; font-weight: 500; line-height: 1.3; white-space: nowrap;
   pointer-events: none; z-index: 30;
 }
 

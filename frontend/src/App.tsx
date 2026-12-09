@@ -300,7 +300,6 @@ export default function App() {
               </>
             )}
           </div>
-          {footer}
         </main>
       );
     }
