@@ -113,7 +113,7 @@ class Scholar:
                 log(f"    server says wait {wait}s ({r.json().get('detail', r.status_code)})")
                 time.sleep(wait)
                 continue
-            if r.status_code in (502, 504, 520, 521, 522, 523, 524) and method == "GET":
+            if r.status_code in (500, 502, 504, 520, 521, 522, 523, 524) and method == "GET":
                 log(f"    server busy or restarting ({r.status_code}), retrying in 30s")
                 time.sleep(30)
                 continue
