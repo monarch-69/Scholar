@@ -1,0 +1,2865 @@
+{
+  "generated_at": "2026-12-09T10:09:27+00:00",
+  "dataset": {
+    "name": "scholar-eval",
+    "version": "2.0",
+    "items": 75,
+    "papers": 9,
+    "dropped": [
+      {
+        "id": "disco-01",
+        "reason": "paper not indexed"
+      },
+      {
+        "id": "disco-02",
+        "reason": "paper not indexed"
+      },
+      {
+        "id": "disco-03",
+        "reason": "paper not indexed"
+      },
+      {
+        "id": "disco-04",
+        "reason": "paper not indexed"
+      },
+      {
+        "id": "disco-05",
+        "reason": "paper not indexed"
+      },
+      {
+        "id": "disco-06",
+        "reason": "paper not indexed"
+      },
+      {
+        "id": "disco-07",
+        "reason": "paper not indexed"
+      },
+      {
+        "id": "conv-05",
+        "reason": "paper not indexed"
+      },
+      {
+        "id": "disc-05",
+        "reason": "an expected paper is not indexed"
+      }
+    ]
+  },
+  "models": {
+    "primary": "gemini-3.5-flash-lite",
+    "fallback": "gemini-3.6-flash",
+    "judge": null
+  },
+  "metrics": [
+    {
+      "key": "answer_correct",
+      "label": "Correct answers (keywords)",
+      "value": 0.8333333333333334,
+      "unit": "ratio",
+      "n": 30,
+      "description": "Answer contains every expected key fact.",
+      "ci95": [
+        0.6666666666666666,
+        0.9666666666666667
+      ]
+    },
+    {
+      "key": "citation_precision",
+      "label": "Citations on target",
+      "value": 0.931547619047619,
+      "unit": "ratio",
+      "n": 28,
+      "description": "Cited passages from the right paper that hold the evidence or come from the expected section.",
+      "ci95": [
+        0.8571428571428571,
+        0.9880952380952381
+      ]
+    },
+    {
+      "key": "evidence_recall",
+      "label": "Evidence found",
+      "value": 0.8666666666666667,
+      "unit": "ratio",
+      "n": 30,
+      "description": "The cited passages together contain all the evidence for the answer.",
+      "ci95": [
+        0.7333333333333333,
+        0.9666666666666667
+      ]
+    },
+    {
+      "key": "section_accuracy",
+      "label": "Right section cited",
+      "value": 0.8333333333333334,
+      "unit": "ratio",
+      "n": 30,
+      "description": "At least one citation comes from the section that holds the answer.",
+      "ci95": [
+        0.7,
+        0.9333333333333333
+      ]
+    },
+    {
+      "key": "conversational_no_citation",
+      "label": "No citations on small talk",
+      "value": 1.0,
+      "unit": "ratio",
+      "n": 1,
+      "description": "Greetings and questions about Scholar cite nothing.",
+      "ci95": null
+    },
+    {
+      "key": "unanswerable_refusal",
+      "label": "Says when it can't find it",
+      "value": 1.0,
+      "unit": "ratio",
+      "n": 3,
+      "description": "Questions the paper can't answer get an honest 'not in the paper'.",
+      "ci95": [
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "key": "discovery_recall",
+      "label": "Related papers found",
+      "value": 1.0,
+      "unit": "ratio",
+      "n": 6,
+      "description": "Share of the expected library papers Scholar suggests for a topic.",
+      "ci95": [
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "key": "search_hit5",
+      "label": "Search: evidence in top 5",
+      "value": 0.6976744186046512,
+      "unit": "ratio",
+      "n": 43,
+      "description": "Semantic search within the paper returns a passage holding all the evidence in its top 5.",
+      "ci95": [
+        0.5581395348837209,
+        0.8372093023255814
+      ]
+    },
+    {
+      "key": "search_mrr",
+      "label": "Search: mean reciprocal rank",
+      "value": 0.5465023994093762,
+      "unit": "score",
+      "n": 43,
+      "description": "1 / rank of the first passage holding all the evidence (0 if not in the top 10).",
+      "ci95": [
+        0.4271133259505353,
+        0.6622739018087855
+      ]
+    },
+    {
+      "key": "library_search_hit5",
+      "label": "Search: right paper in top 5",
+      "value": 0.8604651162790697,
+      "unit": "ratio",
+      "n": 43,
+      "description": "Library-wide search returns a passage from the right paper in its top 5.",
+      "ci95": [
+        0.7441860465116279,
+        0.9534883720930233
+      ]
+    },
+    {
+      "key": "latency_p50",
+      "label": "Answer time, median",
+      "value": 3.995781679001084,
+      "unit": "seconds",
+      "n": 41,
+      "description": "From sending the question to the last token.",
+      "ci95": null
+    },
+    {
+      "key": "latency_p95",
+      "label": "Answer time, 95th pct",
+      "value": 10.060406888002035,
+      "unit": "seconds",
+      "n": 41,
+      "description": "Slowest 5% of answers take at least this long.",
+      "ci95": null
+    },
+    {
+      "key": "ttft_p50",
+      "label": "First words, median",
+      "value": 3.3344643890013685,
+      "unit": "seconds",
+      "n": 43,
+      "description": "Time until the answer starts to appear.",
+      "ci95": null
+    },
+    {
+      "key": "error_rate",
+      "label": "Errors",
+      "value": 0.4533333333333333,
+      "unit": "ratio",
+      "n": 75,
+      "description": "Questions that ended in an error instead of an answer.",
+      "ci95": [
+        0.3333333333333333,
+        0.5733333333333334
+      ]
+    },
+    {
+      "key": "fallback_rate",
+      "label": "Answered by the backup model",
+      "value": 0.04878048780487805,
+      "unit": "ratio",
+      "n": 41,
+      "description": "The primary model was busy or failed, so the fallback answered.",
+      "ci95": [
+        0.0,
+        0.12195121951219512
+      ]
+    },
+    {
+      "key": "discovery_none",
+      "label": "Admits no match",
+      "value": 0.0,
+      "unit": "ratio",
+      "n": 1,
+      "description": "Asked for a topic the library lacks, Scholar says so instead of inventing papers.",
+      "ci95": null
+    }
+  ],
+  "by_category": [
+    {
+      "category": "factual",
+      "n": 16,
+      "correctness": 1.0,
+      "evidence_recall": 1.0,
+      "citation_precision": 0.9583333333333334
+    },
+    {
+      "category": "method",
+      "n": 13,
+      "correctness": 0.875,
+      "evidence_recall": 1.0,
+      "citation_precision": 0.8645833333333334
+    },
+    {
+      "category": "results",
+      "n": 14,
+      "correctness": 0.7,
+      "evidence_recall": 0.7,
+      "citation_precision": 0.9444444444444444
+    },
+    {
+      "category": "limitations",
+      "n": 9,
+      "correctness": 0.75,
+      "evidence_recall": 0.75,
+      "citation_precision": 1.0
+    },
+    {
+      "category": "section",
+      "n": 2,
+      "correctness": null,
+      "evidence_recall": null,
+      "citation_precision": null
+    }
+  ],
+  "cached_answers": 1,
+  "items": [
+    {
+      "id": "rust-swe-01",
+      "paper": "rust-swe",
+      "category": "factual",
+      "question": "How many tasks are in Rust-SWE-bench, and how many repositories do they come from?",
+      "reference_answer": "500 repository-level tasks drawn from 34 Rust repositories.",
+      "answer": "Rust-SWE-bench contains 500 task instances, and they come from 34 repositories [P3, P6].",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 4.1640282240005035,
+      "ttft": 3.988049472998682,
+      "steps": [
+        "Reading the question…",
+        "Searching the paper: Rust-SWE-bench tasks repositories number"
+      ],
+      "sources": [
+        {
+          "n": 1,
+          "paper_name": "Evaluating and Improving Automated Repository-Level Rust Issue Resolution with LLM-based Agents",
+          "section": "3 Rust-SWE-bench",
+          "page": 4
+        },
+        {
+          "n": 2,
+          "paper_name": "Evaluating and Improving Automated Repository-Level Rust Issue Resolution with LLM-based Agents",
+          "section": "1 Introduction",
+          "page": 2
+        }
+      ],
+      "score": {
+        "error": false,
+        "n_sources": 2,
+        "answer_correct": true,
+        "cited": true,
+        "citation_precision": 1.0,
+        "evidence_recall": true,
+        "section_hit": true
+      }
+    },
+    {
+      "id": "rust-swe-02",
+      "paper": "rust-swe",
+      "category": "method",
+      "question": "Which existing agents did the authors study on the benchmark?",
+      "reference_answer": "SWE-agent, OpenHands (CodeAct), Agentless and AutoCodeRover.",
+      "answer": "The authors studied four representative software engineering (SWE) agents on their benchmark (`Rust-SWE-bench`) [P4, P5]:\n\n* **SWE-agent**: Uses an agent-computer interface to define possible actions for navigating the codebase, editing code, and executing tests [P4].\n* **OpenHands + CodeAct v2.1**: Utilizes the CodeAct architecture to perform tasks by executing code-based actions [P4].\n* **Agentless**: Employs a structured, multi-stage workflow (such as localizing, repairing, and validating) that constrains the LLM’s autonomy to a predefined sequence [P4].\n* **AutoCodeRover v2.0**: Uses an iterative process of context retrieval and specification inference to guide the generation of code patches [P4].",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 5.521005039001466,
+      "ttft": 4.98931595799877,
+      "steps": [
+        "Reading the question…",
+        "Searching the library: agents benchmark",
+        "Listing sections",
+        "Searching the paper: agents studied benchmark OpenDevin SWE-agent AutoCodeRover"
+      ],
+      "sources": [
+        {
+          "n": 1,
+          "paper_name": "Evaluating and Improving Automated Repository-Level Rust Issue Resolution with LLM-based Agents",
+          "section": "4 The Extensive Study",
+          "page": 5
+        },
+        {
+          "n": 2,
+          "paper_name": "Evaluating and Improving Automated Repository-Level Rust Issue Resolution with LLM-based Agents",
+          "section": "1 Introduction",
+          "page": 2
+        }
+      ],
+      "score": {
+        "error": false,
+        "n_sources": 2,
+        "answer_correct": true,
+        "cited": true,
+        "citation_precision": 1.0,
+        "evidence_recall": true,
+        "section_hit": true
+      }
+    },
+    {
+      "id": "rust-swe-03",
+      "paper": "rust-swe",
+      "category": "results",
+      "question": "What was the best baseline result before RustForger?",
+      "reference_answer": "OpenHands with Claude-Sonnet-3.7 resolved 106 tasks, 21.2% of the benchmark.",
+      "answer": "Before RustForger, the strongest baseline configuration was **OpenHands paired with Claude-Sonnet-3.7**, which resolved **106 tasks (21.20%)** on Rust-SWE-bench [P4, P10, P24].",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 9.03107547199761,
+      "ttft": 8.77801826599898,
+      "steps": [
+        "Reading the question…",
+        "Searching the paper: baseline result RustForger",
+        "Searching the paper: Table 5 baseline result resolved tasks percentage",
+        "Searching the paper: Table 5 Rust-SWE-bench performance results best baseline",
+        "Searching the paper: Table 5 \"RustForger\" OR \"Table 5\" OR \"baseline\" OR \"Claude-Sonnet-3.7\"",
+        "Searching the paper: Table 5 \"OpenHands\" OR \"SWE-agent\" OR \"Agentless\" OR \"AutoCodeRover\""
+      ],
+      "sources": [
+        {
+          "n": 1,
+          "paper_name": "Evaluating and Improving Automated Repository-Level Rust Issue Resolution with LLM-based Agents",
+          "section": "1 Introduction",
+          "page": 2
+        },
+        {
+          "n": 2,
+          "paper_name": "Evaluating and Improving Automated Repository-Level Rust Issue Resolution with LLM-based Agents",
+          "section": "4 The Extensive Study",
+          "page": 6
+        }
+      ],
+      "score": {
+        "error": false,
+        "n_sources": 2,
+        "answer_correct": true,
+        "cited": true,
+        "citation_precision": 1.0,
+        "evidence_recall": true,
+        "section_hit": true
+      }
+    },
+    {
+      "id": "rust-swe-04",
+      "paper": "rust-swe",
+      "category": "results",
+      "question": "How well does RustForger do compared with the strongest baseline?",
+      "reference_answer": "With Claude-Sonnet-3.7 it resolves 143 of 500 tasks (28.6%), about 34.9% better than the best baseline.",
+      "answer": "When paired with Claude-Sonnet-3.7, RustForger successfully resolves 143 out of 500 tasks (28.6%) on Rust-SWE-bench, delivering a **34.9% improvement** over the strongest baseline [P2, P5]. Additionally, RustForger successfully solves 46 tasks that could not be solved by any other studied agent across all evaluated LLMs [P5].",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 4.12909025800036,
+      "ttft": 3.809125325999048,
+      "steps": [
+        "Reading the question…",
+        "Searching the paper: RustForger baseline comparison results performance",
+        "Searching the paper: Table 5 RustForger baselines resolved tasks percentage"
+      ],
+      "sources": [
+        {
+          "n": 1,
+          "paper_name": "Evaluating and Improving Automated Repository-Level Rust Issue Resolution with LLM-based Agents",
+          "section": "5 Approach",
+          "page": 9
+        },
+        {
+          "n": 2,
+          "paper_name": "Evaluating and Improving Automated Repository-Level Rust Issue Resolution with LLM-based Agents",
+          "section": "1 Introduction",
+          "page": 2
+        }
+      ],
+      "score": {
+        "error": false,
+        "n_sources": 2,
+        "answer_correct": true,
+        "cited": true,
+        "citation_precision": 1.0,
+        "evidence_recall": true,
+        "section_hit": true
+      }
+    },
+    {
+      "id": "rust-swe-05",
+      "paper": "rust-swe",
+      "category": "method",
+      "question": "What does the Trace command in RustForger do?",
+      "reference_answer": "It instruments the code through Rust procedural macros (AST-based) so the agent can see runtime traces while reproducing and fixing issues.",
+      "answer": "In **RustForger**, the `Trace` command is a unified agent-computer interface used for root-cause analysis in Rust repositories [P3, P4]. It automates dynamic cross-project code instrumentation, test execution, and runtime data collection in a single programmatic function call [P3, P4, P6].\n\nIts primary workflow and features consist of three core components:\n\n1. **Selective AST-Based Instrumentation**\n   * Modifies the Abstract Syntax Tree (AST) of the target source code to inject tracing macros into specified regular functions [P1, P4].\n   * Decouples test execution into an isolated workspace so the original project's build system and code structure remain intact [P1, P4].\n   * Automatically excludes complex structures (such as closures, procedural macros, and test functions) to avoid tracing conflicts and unnecessary overhead [P1].\n\n2. **Robust Tracing Runtime**\n   * Reconstructs dynamic call graphs by recording function input parameters and return outputs [P7].\n   * Uses a hybrid strategy to handle Rust's strict type system: serializable types are captured as JSON, while non-serializable types are captured using descriptive placeholders to avoid build errors [P7].\n   * Outputs the call hierarchy and captured data structured in a JSON format for analysis [P7].\n\n3. **Unified Agent-Computer Interface & Cleanup**\n   * Accepts parameters defining target functions, execution commands, testing workspace paths, and target codebase paths [P6].\n   * Performs non-destructive operations by automatically backing up the original project state before tracing and restoring it once execution is complete [P6].",
+      "model": "gemini-3.6-flash",
+      "error": null,
+      "latency": 10.79512850300307,
+      "ttft": 9.09224600000016,
+      "steps": [
+        "Reading the question…",
+        "gemini-3.5-flash-lite is busy, switching to gemini-3.6-flash…",
+        "Searching the paper: Trace command RustForger",
+        "Reading section: 5.2 Trace Command"
+      ],
+      "sources": [
+        {
+          "n": 1,
+          "paper_name": "Evaluating and Improving Automated Repository-Level Rust Issue Resolution with LLM-based Agents",
+          "section": "5 Approach",
+          "page": 8
+        }
+      ],
+      "score": {
+        "error": false,
+        "n_sources": 1,
+        "answer_correct": true,
+        "cited": true,
+        "citation_precision": 1.0,
+        "evidence_recall": true,
+        "section_hit": true
+      }
+    },
+    {
+      "id": "rust-swe-06",
+      "paper": "rust-swe",
+      "category": "limitations",
+      "question": "What threats to validity do the authors mention?",
+      "reference_answer": "Internal threats such as run isolation and manual checking, external threats about how well the dataset and chosen agents generalise, and construct threats because resolved rate may not capture issue resolution fully.",
+      "answer": "",
+      "model": null,
+      "error": "The AI model is busy right now. Please try again in a minute.",
+      "latency": 27.032461749000504,
+      "ttft": null,
+      "steps": [
+        "Reading the question…",
+        "Listing sections",
+        "Reading section: 6 Threats to Validity",
+        "gemini-3.5-flash-lite is busy, switching to gemini-3.6-flash…"
+      ],
+      "sources": [],
+      "score": {
+        "error": true,
+        "n_sources": 0
+      }
+    },
+    {
+      "id": "rust-swe-07",
+      "paper": "rust-swe",
+      "category": "unanswerable",
+      "question": "How much did it cost in US dollars to run all experiments?",
+      "reference_answer": "The paper does not state a total dollar cost; Scholar should say it couldn't find this.",
+      "answer": "",
+      "model": null,
+      "error": "The AI service has hit its usage limit. Please try again in a few minutes.",
+      "latency": 10.32512752600087,
+      "ttft": null,
+      "steps": [
+        "Reading the question…",
+        "gemini-3.5-flash-lite is busy, switching to gemini-3.6-flash…",
+        "Searching the paper: cost",
+        "Searching the paper: total cost",
+        "Listing sections",
+        "Searching the paper: budget"
+      ],
+      "sources": [],
+      "score": {
+        "error": true,
+        "n_sources": 0
+      }
+    },
+    {
+      "id": "sactor-01",
+      "paper": "sactor",
+      "category": "factual",
+      "question": "What are SACTOR's two translation stages?",
+      "reference_answer": "First C to unidiomatic Rust that keeps the interface and may use unsafe code, then unidiomatic to idiomatic Rust that removes unsafe and follows Rust idioms.",
+      "answer": "SACTOR's two translation stages are:\n\n1. **Unidiomatic Translation Stage:** SACTOR translates C code into an unidiomatic (literal or direct) Rust representation, focusing on correct semantics and behavior preservation [P8].\n2. **Idiomatic Translation Stage:** SACTOR takes the unidiomatic Rust code and adapts it into idiomatic Rust code, eliminating unsafe and non-idiomatic constructs while ensuring correctness through verification [P8].",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 4.006632533997617,
+      "ttft": 3.7170153759980167,
+      "steps": [
+        "Reading the question…",
+        "Searching the paper: two translation stages SACTOR",
+        "Searching the paper: two translation stages unidiomatic idiomatic SACTOR"
+      ],
+      "sources": [
+        {
+          "n": 1,
+          "paper_name": "SACTOR: LLM-Driven Correct and Idiomatic C to Rust Translation with Static Analysis and FFI-Based Verification",
+          "section": "7 Conclusions",
+          "page": 15
+        }
+      ],
+      "score": {
+        "error": false,
+        "n_sources": 1,
+        "answer_correct": true,
+        "cited": true,
+        "citation_precision": 1.0,
+        "evidence_recall": true,
+        "section_hit": false
+      }
+    },
+    {
+      "id": "sactor-02",
+      "paper": "sactor",
+      "category": "factual",
+      "question": "Which datasets or code bases is SACTOR evaluated on?",
+      "reference_answer": "TransCoder-IR and Project CodeNet (100 programs each), a 50-sample subset of CRust-Bench, and the libogg library.",
+      "answer": "SACTOR is evaluated on the following datasets and code bases:\n\n* **TransCoder-IR Dataset:** A dataset consisting of coding challenges across multiple programming languages, from which 100 C programs are randomly sampled for the evaluation [P1, P7, P9].\n* **Project CodeNet:** A large-scale dataset from IBM containing code samples in multiple languages, from which 100 C programs (filtered for compilation, having external inputs, and passing memory checks via valgrind) are randomly sampled [P1, P9].\n* **CRust-Bench:** A repository-level benchmark for C-to-safe-Rust transpilation, from which a 50-sample subset is used (excluding entries with circular dependencies or compiler intrinsics) [P2, P5].\n* **libogg:** A real-world C multimedia container library containing roughly 2,000 lines of code and 77 functions involving non-trivial structs, buffers, and pointer manipulation [P5].",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 5.6177110459975665,
+      "ttft": 4.958799619998899,
+      "steps": [
+        "Reading the question…",
+        "Searching the paper: dataset benchmark evaluation code base C to Rust",
+        "Searching the paper: TransCoder-IR dataset SACTOR evaluation"
+      ],
+      "sources": [
+        {
+          "n": 1,
+          "paper_name": "SACTOR: LLM-Driven Correct and Idiomatic C to Rust Translation with Static Analysis and FFI-Based Verification",
+          "section": "7 Conclusions",
+          "page": 15
+        },
+        {
+          "n": 2,
+          "paper_name": "SACTOR: LLM-Driven Correct and Idiomatic C to Rust Translation with Static Analysis and FFI-Based Verification",
+          "section": "5 Experimental Setup",
+          "page": 5
+        }
+      ],
+      "score": {
+        "error": false,
+        "n_sources": 2,
+        "answer_correct": true,
+        "cited": true,
+        "citation_precision": 1.0,
+        "evidence_recall": true,
+        "section_hit": true
+      }
+    },
+    {
+      "id": "sactor-03",
+      "paper": "sactor",
+      "category": "method",
+      "question": "How does SACTOR check that a translation is correct?",
+      "reference_answer": "It runs end-to-end tests on a mixed C and Rust build through the foreign function interface, and retries a few times using compiler errors or execution traces as feedback.",
+      "answer": "SACTOR checks that a translation is correct through **\"soft equivalence,\"** validating functional equivalence of the entire program using existing end-to-end (E2E) tests rather than complex symbolic execution or fuzzing [P2]. It performs verification fragment-by-fragment (function level",
+      "model": null,
+      "error": "The AI model is busy right now. Please try again in a minute.",
+      "latency": 5.572112653000659,
+      "ttft": 5.027653077002469,
+      "steps": [
+        "Reading the question…",
+        "Searching the paper: verification correct FFI static analysis SACTOR",
+        "Searching the paper: Idiomatic FFI verification SACTOR interface specification harnesses"
+      ],
+      "sources": [],
+      "score": {
+        "error": true,
+        "n_sources": 0
+      }
+    },
+    {
+      "id": "sactor-04",
+      "paper": "sactor",
+      "category": "results",
+      "question": "How much does SACTOR reduce Clippy warnings?",
+      "reference_answer": "It reports up to 7 times fewer Clippy warnings.",
+      "answer": "",
+      "model": "gemini-3.6-flash",
+      "error": null,
+      "latency": 13.377166379999835,
+      "ttft": null,
+      "steps": [
+        "Reading the question…",
+        "Searching the paper: Clippy warnings",
+        "gemini-3.5-flash-lite is busy, switching to gemini-3.6-flash…",
+        "Searching the paper: Clippy",
+        "Searching the paper: Clippy count",
+        "Listing sections",
+        "Reading section: 6 Evaluation › 6.2 Measuring Idiomaticity",
+        "Searching the paper: Clippy"
+      ],
+      "sources": [],
+      "score": {
+        "error": false,
+        "n_sources": 0,
+        "answer_correct": false,
+        "cited": false,
+        "citation_precision": null,
+        "evidence_recall": false,
+        "section_hit": false
+      }
+    },
+    {
+      "id": "sactor-05",
+      "paper": "sactor",
+      "category": "results",
+      "question": "Which LLM did best on the TransCoder-IR programs?",
+      "reference_answer": "DeepSeek-R1, with the highest success in both the unidiomatic and idiomatic stages.",
+      "answer": "DeepSeek-R1 performed the best on the TransCoder-IR programs, achieving high and consistent success rates of 94% (unidiomatic) and 93% (idiomatic) [P4].",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 5.52772361100142,
+      "ttft": 5.073570518998167,
+      "steps": [
+        "Reading the question…",
+        "Searching the paper: TransCoder-IR",
+        "Searching the paper: DeepSeek-R1 TransCoder-IR success rate table"
+      ],
+      "sources": [
+        {
+          "n": 1,
+          "paper_name": "SACTOR: LLM-Driven Correct and Idiomatic C to Rust Translation with Static Analysis and FFI-Based Verification",
+          "section": "6 Evaluation",
+          "page": 7
+        }
+      ],
+      "score": {
+        "error": false,
+        "n_sources": 1,
+        "answer_correct": true,
+        "cited": true,
+        "citation_precision": 1.0,
+        "evidence_recall": true,
+        "section_hit": true
+      }
+    },
+    {
+      "id": "sactor-06",
+      "paper": "sactor",
+      "category": "limitations",
+      "question": "Which C features does SACTOR still struggle with?",
+      "reference_answer": "Complex macros, function pointers, global state, variadic functions and inline assembly are only partly handled.",
+      "answer": "",
+      "model": null,
+      "error": "The AI service has hit its usage limit. Please try again in a few minutes.",
+      "latency": 5.494711262999772,
+      "ttft": null,
+      "steps": [
+        "Reading the question…",
+        "Searching the paper: struggle limitation challenge future work C features",
+        "gemini-3.5-flash-lite is busy, switching to gemini-3.6-flash…",
+        "Listing sections",
+        "Reading section: 7 Conclusions"
+      ],
+      "sources": [],
+      "score": {
+        "error": true,
+        "n_sources": 0
+      }
+    },
+    {
+      "id": "sactor-07",
+      "paper": "sactor",
+      "category": "unanswerable",
+      "question": "How accurately does SACTOR translate Python programs into Rust?",
+      "reference_answer": "The paper translates C to Rust only; it reports nothing on Python.",
+      "answer": "",
+      "model": null,
+      "error": "The AI service has hit its usage limit. Please try again in a few minutes.",
+      "latency": 2.1317133580014342,
+      "ttft": null,
+      "steps": [
+        "Reading the question…",
+        "Searching the paper: Python",
+        "gemini-3.5-flash-lite is busy, switching to gemini-3.6-flash…"
+      ],
+      "sources": [],
+      "score": {
+        "error": true,
+        "n_sources": 0
+      }
+    },
+    {
+      "id": "rd-01",
+      "paper": "rust-doctor",
+      "category": "factual",
+      "question": "Which kind of Rust errors does Rust-doctor fix?",
+      "reference_answer": "Ownership and lifetime errors, the Rust-specific compile errors from the borrow and lifetime checkers.",
+      "answer": "",
+      "model": null,
+      "error": "The AI service has hit its usage limit. Please try again in a few minutes.",
+      "latency": 1.1771832140002516,
+      "ttft": null,
+      "steps": [
+        "Reading the question…",
+        "gemini-3.5-flash-lite is busy, switching to gemini-3.6-flash…"
+      ],
+      "sources": [],
+      "score": {
+        "error": true,
+        "n_sources": 0
+      }
+    },
+    {
+      "id": "rd-02",
+      "paper": "rust-doctor",
+      "category": "method",
+      "question": "Besides the code and the error message, what extra information does the model get?",
+      "reference_answer": "Features from Rust's mid-level intermediate representation (MIR), encoded as a control flow graph.",
+      "answer": "",
+      "model": null,
+      "error": "The AI service has hit its usage limit. Please try again in a few minutes.",
+      "latency": 1.3183410769997863,
+      "ttft": null,
+      "steps": [
+        "Reading the question…",
+        "gemini-3.5-flash-lite is busy, switching to gemini-3.6-flash…"
+      ],
+      "sources": [],
+      "score": {
+        "error": true,
+        "n_sources": 0
+      }
+    },
+    {
+      "id": "rd-03",
+      "paper": "rust-doctor",
+      "category": "method",
+      "question": "How does the paper make its training data balanced?",
+      "reference_answer": "It aims to maximise the entropy of error-type proportions: functions are clustered with k-means and sampled evenly, then an LLM injects errors.",
+      "answer": "",
+      "model": null,
+      "error": "The AI service has hit its usage limit. Please try again in a few minutes.",
+      "latency": 1.0512798449999536,
+      "ttft": null,
+      "steps": [
+        "Reading the question…",
+        "gemini-3.5-flash-lite is busy, switching to gemini-3.6-flash…"
+      ],
+      "sources": [],
+      "score": {
+        "error": true,
+        "n_sources": 0
+      }
+    },
+    {
+      "id": "rd-04",
+      "paper": "rust-doctor",
+      "category": "factual",
+      "question": "Which base model is fine-tuned, and how?",
+      "reference_answer": "Llama3.1-8b-instruct, fine-tuned with LoRA.",
+      "answer": "",
+      "model": null,
+      "error": "The AI service has hit its usage limit. Please try again in a few minutes.",
+      "latency": 1.1090042249998078,
+      "ttft": null,
+      "steps": [
+        "Reading the question…",
+        "gemini-3.5-flash-lite is busy, switching to gemini-3.6-flash…"
+      ],
+      "sources": [],
+      "score": {
+        "error": true,
+        "n_sources": 0
+      }
+    },
+    {
+      "id": "rd-05",
+      "paper": "rust-doctor",
+      "category": "results",
+      "question": "What Pass@1 does the fine-tuned model (LLaRRA) reach?",
+      "reference_answer": "50.62 Pass@1.",
+      "answer": "The fine-tuned model LLaRRA reaches a Pass@1 score of 50.62% [P1].",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 3.5045773560013913,
+      "ttft": 3.3344643890013685,
+      "steps": [
+        "Reading the question…",
+        "Searching the paper: Pass@1 LLaRRA fine-tuned model"
+      ],
+      "sources": [
+        {
+          "n": 1,
+          "paper_name": "Rust-doctor: Enhanced Feature for Rust Ownership and Lifetime Repair with Balanced Training Data Generation",
+          "section": "5 Experiments",
+          "page": 7
+        }
+      ],
+      "score": {
+        "error": false,
+        "n_sources": 1,
+        "answer_correct": true,
+        "cited": true,
+        "citation_precision": 1.0,
+        "evidence_recall": true,
+        "section_hit": true
+      }
+    },
+    {
+      "id": "rd-06",
+      "paper": "rust-doctor",
+      "category": "limitations",
+      "question": "What are the limits of this work?",
+      "reference_answer": "It handles only ownership and lifetime errors, not regular syntax errors; it uses only the top 30 crates; and the injected errors are LLM-made, so they may not match real ones.",
+      "answer": "Based on the paper, the limitations of this work are:\n\n* **Regular syntax errors:** Rust-doctor focuses exclusively on repairing ownership and lifetime errors (OLEs) and does not handle regular syntax errors [P1].\n* **Generalization:** The evaluation is conducted on the top 30 most downloaded crates, which do not cover the full spectrum of coding scenarios, potentially limiting the trained model's generalization capability [P1].\n* **Data preparation:** The approach relies on a synthesized dataset generated by an LLM with artificially injected compilation errors [P2]. It remains uncertain whether these injected errors accurately reflect real-world Rust OLEs, and LLM-based data generation can introduce noise (such as the use of the `compile_error!` macro), which may limit the credibility of findings and practical applicability [P2].",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 4.778279483998631,
+      "ttft": 3.79425800700119,
+      "steps": [
+        "Reading the question…",
+        "Listing sections",
+        "Reading section: 7 Limitations"
+      ],
+      "sources": [
+        {
+          "n": 1,
+          "paper_name": "Rust-doctor: Enhanced Feature for Rust Ownership and Lifetime Repair with Balanced Training Data Generation",
+          "section": "7 Limitations",
+          "page": 9
+        }
+      ],
+      "score": {
+        "error": false,
+        "n_sources": 1,
+        "answer_correct": true,
+        "cited": true,
+        "citation_precision": 1.0,
+        "evidence_recall": true,
+        "section_hit": true
+      }
+    },
+    {
+      "id": "rd-07",
+      "paper": "rust-doctor",
+      "category": "unanswerable",
+      "question": "How well does Rust-doctor repair Go programs?",
+      "reference_answer": "The paper is about Rust only; it does not test Go.",
+      "answer": "Rust-",
+      "model": null,
+      "error": "The AI model is busy right now. Please try again in a minute.",
+      "latency": 7.2649777560000075,
+      "ttft": 6.790514290998544,
+      "steps": [
+        "Reading the question…",
+        "Searching the paper: Go programs"
+      ],
+      "sources": [],
+      "score": {
+        "error": true,
+        "n_sources": 0
+      }
+    },
+    {
+      "id": "ace-01",
+      "paper": "acebench",
+      "category": "factual",
+      "question": "How large is ACEBench?",
+      "reference_answer": "2,000 annotated entries covering 4,538 APIs in 8 major domains and 68 sub-domains.",
+      "answer": "ACEBench includes:\n* **APIs:** A collection of 4,538 APIs spanning 8 major domains and 68 sub-domains (available in both Chinese and English) [P2].\n* **Dataset Size:** The final dataset comprises 2,000 annotated entries, with two linguistically parallel versions (Chinese and English) that share an equal distribution of data types [P6].",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 2.746709261999058,
+      "ttft": 2.157558961000177,
+      "steps": [
+        "Reading the question…",
+        "Searching the paper: ACEBench size number of tools tasks instructions statistics"
+      ],
+      "sources": [
+        {
+          "n": 1,
+          "paper_name": "ACEBench: A Comprehensive Evaluation of LLM Tool Usage",
+          "section": "3 ACEBench",
+          "page": 3
+        }
+      ],
+      "score": {
+        "error": false,
+        "n_sources": 1,
+        "answer_correct": true,
+        "cited": true,
+        "citation_precision": 1.0,
+        "evidence_recall": true,
+        "section_hit": true
+      }
+    },
+    {
+      "id": "ace-02",
+      "paper": "acebench",
+      "category": "factual",
+      "question": "What are ACEBench's three types of data?",
+      "reference_answer": "Normal (basic scenarios), Special (ambiguous or incomplete instructions) and Agent (multi-turn, multi-step dialogue).",
+      "answer": "ACEBench consists of three categories of test samples:\n\n* **Normal:** Fixed question-answer pairs where each question corresponds to a correct function call, covering subcategories such as Single-Turn, Multi-Turn, Similar APIs, Preference, and Atom [P1, P6].\n* **Special:** Scenarios designed to test robustness and edge cases, such as cases where tool calls are infeasible [P1].\n* **Agent:** Scenarios involving multi-step interactions with the user and the environment [P1].",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 2.9418973840001854,
+      "ttft": 2.5848074099994847,
+      "steps": [
+        "Reading the question…",
+        "Searching the paper: three types of data data categories ACEBench"
+      ],
+      "sources": [
+        {
+          "n": 1,
+          "paper_name": "ACEBench: A Comprehensive Evaluation of LLM Tool Usage",
+          "section": "3 ACEBench",
+          "page": 5
+        },
+        {
+          "n": 2,
+          "paper_name": "ACEBench: A Comprehensive Evaluation of LLM Tool Usage",
+          "section": "A Detailed Descriptions of Test Cases",
+          "page": 12
+        }
+      ],
+      "score": {
+        "error": false,
+        "n_sources": 2,
+        "answer_correct": true,
+        "cited": true,
+        "citation_precision": 1.0,
+        "evidence_recall": true,
+        "section_hit": true
+      }
+    },
+    {
+      "id": "ace-03",
+      "paper": "acebench",
+      "category": "method",
+      "question": "How are the Normal-type answers scored?",
+      "reference_answer": "By parsing the model's function call into an abstract syntax tree (AST) and comparing it with the ground truth.",
+      "answer": "Normal-type answers are scored by comparing the model's function call output with the ground truth using AST (Abstract Syntax Tree) parsing [P1]. \n\nSpecifically:\n- **Accuracy Metric:** They use an Accuracy metric where a full match receives a score of `1` and a mismatch receives a `0` [P1].\n- **Candidate Answer Pool:** For cases that have multiple valid answers, a candidate answer pool is used; matching any valid candidate in the pool is considered correct [P1].",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 3.1262511700006144,
+      "ttft": 2.748024219999934,
+      "steps": [
+        "Reading the question…",
+        "Searching the paper: Normal-type answers scored"
+      ],
+      "sources": [
+        {
+          "n": 1,
+          "paper_name": "ACEBench: A Comprehensive Evaluation of LLM Tool Usage",
+          "section": "3 ACEBench",
+          "page": 5
+        }
+      ],
+      "score": {
+        "error": false,
+        "n_sources": 1,
+        "answer_correct": true,
+        "cited": true,
+        "citation_precision": 1.0,
+        "evidence_recall": true,
+        "section_hit": false
+      }
+    },
+    {
+      "id": "ace-04",
+      "paper": "acebench",
+      "category": "results",
+      "question": "Which model scored highest overall?",
+      "reference_answer": "GPT-4o, at 85.4.",
+      "answer": "Based on the evaluation results in ACEBench, **GPT-4o** scored highest overall across both Chinese and English combined (with a summary score of 85.4%) [P9].",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 5.506026088001818,
+      "ttft": 5.359591643002204,
+      "steps": [
+        "Reading the question…",
+        "Searching the paper: highest overall score model leaderboard best performance ACEBench",
+        "Searching the paper: Table 7 Table 8 overall score highest model English Chinese ACEBench",
+        "Searching the paper: Table 2 Summary score open source closed source GPT-4o GPT-4-Turbo"
+      ],
+      "sources": [
+        {
+          "n": 1,
+          "paper_name": "ACEBench: A Comprehensive Evaluation of LLM Tool Usage",
+          "section": "4 Experiments",
+          "page": 6
+        }
+      ],
+      "score": {
+        "error": false,
+        "n_sources": 1,
+        "answer_correct": true,
+        "cited": true,
+        "citation_precision": 1.0,
+        "evidence_recall": true,
+        "section_hit": true
+      }
+    },
+    {
+      "id": "ace-05",
+      "paper": "acebench",
+      "category": "results",
+      "question": "Which open-source model did best?",
+      "reference_answer": "Qwen2.5-Coder-32B-Instruct, at 79.6.",
+      "answer": "",
+      "model": null,
+      "error": "The AI model is busy right now. Please try again in a minute.",
+      "latency": 34.21236084600241,
+      "ttft": null,
+      "steps": [
+        "Reading the question…",
+        "gemini-3.5-flash-lite is busy, switching to gemini-3.6-flash…",
+        "Listing sections"
+      ],
+      "sources": [],
+      "score": {
+        "error": true,
+        "n_sources": 0
+      }
+    },
+    {
+      "id": "ace-06",
+      "paper": "acebench",
+      "category": "limitations",
+      "question": "What limitations do the authors list?",
+      "reference_answer": "The test data is LLM-generated, the agent scenarios are built by hand so they lack variety, and only JSON-style function calls are covered.",
+      "answer": "The authors list three main limitations of ACEBench:\n\n* **Real-world data gap:** Although test data is generated by LLMs with measures to ensure authenticity and diversity, a gap remains compared to real-world application data, which may affect how well the evaluation reflects real-world performance [P1].\n* **Manual scenario design for Agent data:** The evaluation scenarios for Agent data are constructed manually, which somewhat limits the diversity and coverage of the framework [P1].\n* **Limited invocation formats:** The current benchmark only supports structured JSON-style function calls and does not yet incorporate other representations used in real-world tool invocation, such as Python code, XML, or Domain-Specific Languages (DSLs) [P1].",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 3.4664133280020906,
+      "ttft": 2.931176067002525,
+      "steps": [
+        "Reading the question…",
+        "Listing sections",
+        "Reading section: Limitations"
+      ],
+      "sources": [
+        {
+          "n": 1,
+          "paper_name": "ACEBench: A Comprehensive Evaluation of LLM Tool Usage",
+          "section": "Limitations",
+          "page": 9
+        }
+      ],
+      "score": {
+        "error": false,
+        "n_sources": 1,
+        "answer_correct": true,
+        "cited": true,
+        "citation_precision": 1.0,
+        "evidence_recall": true,
+        "section_hit": true
+      }
+    },
+    {
+      "id": "ace-07",
+      "paper": "acebench",
+      "category": "unanswerable",
+      "question": "How much energy, or carbon, does running ACEBench use?",
+      "reference_answer": "The paper does not report energy use or emissions.",
+      "answer": "I couldn't find any information in the paper regarding the energy consumption or carbon footprint of running ACEBench.",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 4.3304569799984165,
+      "ttft": 4.161799837998842,
+      "steps": [
+        "Reading the question…",
+        "Searching the paper: energy carbon footprint environment electricity emissions cost",
+        "Searching the paper: carbon energy electricity emissions cost consumption watts gpu computation hardware"
+      ],
+      "sources": [],
+      "score": {
+        "error": false,
+        "n_sources": 0,
+        "refused": true
+      }
+    },
+    {
+      "id": "tri-01",
+      "paper": "trident",
+      "category": "factual",
+      "question": "What are TRIDENT's three levels?",
+      "reference_answer": "Level 1 solvability judgment, Level 2 static tool planning, and Level 3 dynamic interactive execution.",
+      "answer": "TRIDENT's three progressive levels are:\n\n1. **Level-1: Task solvability judgment** — Evaluates the model's ability to determine task boundaries before taking action (outputting `SOLVABLE`, `UNSOLVABLE`, or `UNCERTAIN`) [P1].\n2. **Level-2: Static tool planning** — Evaluates the model's ability to generate a complete tool-use plan (a static tool-call sequence with tool names and arguments) without external feedback [P5, P6].\n3. **Level-3: Dynamic interactive execution** — Evaluates the model's ability to invoke tools step-by-step and adjust subsequent actions based on feedback from a simulated environment [P3, P6].",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 2.8544104669999797,
+      "ttft": 2.276282197999535,
+      "steps": [
+        "Reading the question…",
+        "Searching the paper: three levels TRIDENT"
+      ],
+      "sources": [
+        {
+          "n": 1,
+          "paper_name": "Agent-Trident: A Three-Level Progressive Diagnostic Benchmark for Tool-Use Hallucination in LLM Agents",
+          "section": "4 TRIDENT Diagnostic Framework",
+          "page": 4
+        },
+        {
+          "n": 2,
+          "paper_name": "Agent-Trident: A Three-Level Progressive Diagnostic Benchmark for Tool-Use Hallucination in LLM Agents",
+          "section": "C Diagnostic Framework Details",
+          "page": 15
+        }
+      ],
+      "score": {
+        "error": false,
+        "n_sources": 2,
+        "answer_correct": true,
+        "cited": true,
+        "citation_precision": 1.0,
+        "evidence_recall": true,
+        "section_hit": true
+      }
+    },
+    {
+      "id": "tri-02",
+      "paper": "trident",
+      "category": "factual",
+      "question": "How many samples and how many models are in the study?",
+      "reference_answer": "1,120 samples, and 29 LLMs (12 API-based, 17 local).",
+      "answer": "In this study:\n\n* **Samples:** There are **1,120 samples** in total across 20 subdomains and 7 tool-use structures [P5, P8].\n* **Models:** There are **29 representative large language models (LLMs)** evaluated, consisting of 12 API-based models and 17 locally deployed open-weight models [P7, P10].",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 3.995781679001084,
+      "ttft": 3.7014702779997606,
+      "steps": [
+        "Reading the question…",
+        "Searching the paper: samples models dataset size evaluated",
+        "Searching the paper: evaluated models LLMs table experiment"
+      ],
+      "sources": [
+        {
+          "n": 1,
+          "paper_name": "Agent-Trident: A Three-Level Progressive Diagnostic Benchmark for Tool-Use Hallucination in LLM Agents",
+          "section": "3 Dataset Design and Construction",
+          "page": 3
+        },
+        {
+          "n": 2,
+          "paper_name": "Agent-Trident: A Three-Level Progressive Diagnostic Benchmark for Tool-Use Hallucination in LLM Agents",
+          "section": "D Experimental Details",
+          "page": 17
+        },
+        {
+          "n": 3,
+          "paper_name": "Agent-Trident: A Three-Level Progressive Diagnostic Benchmark for Tool-Use Hallucination in LLM Agents",
+          "section": "5 Experiments",
+          "page": 6
+        }
+      ],
+      "score": {
+        "error": false,
+        "n_sources": 3,
+        "answer_correct": true,
+        "cited": true,
+        "citation_precision": 0.6666666666666666,
+        "evidence_recall": true,
+        "section_hit": true
+      }
+    },
+    {
+      "id": "tri-03",
+      "paper": "trident",
+      "category": "method",
+      "question": "What is CCM, and how is it built?",
+      "reference_answer": "The Cross-level Composite Metric: Level-1 penalised selective accuracy (PSA) gates the geometric mean of the Level-2 and Level-3 success and path scores.",
+      "answer": "**CCM** stands for **Cross-level Composite Metric** (also referred to as the cross-level composite metric measuring full-chain reliability) [P8]. It is designed to measure an agent's full-chain reliability from judgment to planning and execution, while preventing strong performance in one stage from masking severe defects or bottlenecks in another [P2, P8].\n\n### How CCM is Built\n\nCCM is constructed by combining Level-1 judgment performance linearly with a geometric mean of Level-2 and Level-3 success and precision rates [P2, P8]:\n\n$$\\text{CCM} = \\text{PSA} \\times \\sqrt[4]{\\text{TSR}_2 \\times \\text{TSR}_3 \\times \\text{PPR}_2 \\times \\text{PPR}_3}$$\n\nWhere the components represent:\n* **PSA (Level-1 Penalized Selective Accuracy):** Used as a linear factor, ensuring that severe defects in task-boundary judgment (such as failing to distinguish solvable versus unsolvable tasks) directly reduce the overall score [P2].\n* **$\\text{TSR}_2$ & $\\text{TSR}_3$ (Task Success Rates):** Measure whether the model covers the complete required execution path at Level-2 (static planning) and Level-3 (dynamic execution) [P2, P8].\n* **$\\text{PPR}_2$ & $\\text{PPR}_3$ (Path Precision Rates):** Measure how many of the model-produced tool calls are actually useful and valid (penalizing redundant calls, incorrect arguments, hallucinated tool calls, etc.) at Level-2 and Level-3 [P2, P8].\n\nBy using a geometric mean for the Level-2 and Level-3 metrics, CCM ensures that a model cannot achieve a high score simply by excelling in one specific stage if it fails in another [P2].",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 5.646698545999243,
+      "ttft": 4.598709342000802,
+      "steps": [
+        "Reading the question…",
+        "Searching the paper: CCM",
+        "Searching the paper: CCM stands for",
+        "Searching the paper: Compound Capability Metric"
+      ],
+      "sources": [
+        {
+          "n": 1,
+          "paper_name": "Agent-Trident: A Three-Level Progressive Diagnostic Benchmark for Tool-Use Hallucination in LLM Agents",
+          "section": "4 TRIDENT Diagnostic Framework",
+          "page": 6
+        }
+      ],
+      "score": {
+        "error": false,
+        "n_sources": 1,
+        "answer_correct": true,
+        "cited": true,
+        "citation_precision": 1.0,
+        "evidence_recall": true,
+        "section_hit": true
+      }
+    },
+    {
+      "id": "tri-04",
+      "paper": "trident",
+      "category": "results",
+      "question": "Which model scored best, and what was its CCM?",
+      "reference_answer": "GPT-5.4, with only 42.79% CCM.",
+      "answer": "",
+      "model": null,
+      "error": "The AI service has hit its usage limit. Please try again in a few minutes.",
+      "latency": 4.864171031000296,
+      "ttft": null,
+      "steps": [
+        "Reading the question…",
+        "Searching the library: model scored best CCM",
+        "gemini-3.5-flash-lite is busy, switching to gemini-3.6-flash…",
+        "Searching the paper: CCM",
+        "Searching the paper: overall results main evaluation model performance table"
+      ],
+      "sources": [],
+      "score": {
+        "error": true,
+        "n_sources": 0
+      }
+    },
+    {
+      "id": "tri-05",
+      "paper": "trident",
+      "category": "results",
+      "question": "Is Reflexion worth its extra cost compared with ReAct?",
+      "reference_answer": "Reflexion uses 2.19 times the tokens of ReAct for an average gain of about 3.7 points, and no single framework is best overall.",
+      "answer": "",
+      "model": null,
+      "error": "The AI service has hit its usage limit. Please try again in a few minutes.",
+      "latency": 2.0542125399988436,
+      "ttft": null,
+      "steps": [
+        "Reading the question…",
+        "Searching the paper: Reflexion ReAct cost benchmark Agent-Trident",
+        "gemini-3.5-flash-lite is busy, switching to gemini-3.6-flash…"
+      ],
+      "sources": [],
+      "score": {
+        "error": true,
+        "n_sources": 0
+      }
+    },
+    {
+      "id": "tri-06",
+      "paper": "trident",
+      "category": "limitations",
+      "question": "What are the benchmark's limitations?",
+      "reference_answer": "Level 3 uses a deterministic simulator, so it misses nondeterministic APIs and long interactions; it covers single-agent tool use only; unsolvable tasks use four perturbation types; and each task has one gold path.",
+      "answer": "",
+      "model": null,
+      "error": "The AI service has hit its usage limit. Please try again in a few minutes.",
+      "latency": 1.0708627749991138,
+      "ttft": null,
+      "steps": [
+        "Reading the question…",
+        "gemini-3.5-flash-lite is busy, switching to gemini-3.6-flash…"
+      ],
+      "sources": [],
+      "score": {
+        "error": true,
+        "n_sources": 0
+      }
+    },
+    {
+      "id": "tri-07",
+      "paper": "trident",
+      "category": "unanswerable",
+      "question": "How does TRIDENT measure hallucinations in image generation models?",
+      "reference_answer": "It doesn't: the benchmark is about tool use by LLM agents, not image generation.",
+      "answer": "",
+      "model": null,
+      "error": "The AI service has hit its usage limit. Please try again in a few minutes.",
+      "latency": 16.25572412999827,
+      "ttft": null,
+      "steps": [
+        "Reading the question…",
+        "gemini-3.5-flash-lite is busy, switching to gemini-3.6-flash…",
+        "Listing sections"
+      ],
+      "sources": [],
+      "score": {
+        "error": true,
+        "n_sources": 0
+      }
+    },
+    {
+      "id": "rt4-01",
+      "paper": "rt4chart",
+      "category": "method",
+      "question": "How does RT4CHART label the claims in an answer?",
+      "reference_answer": "It splits the answer into claims and labels each one as entailed, contradicted or baseless against the retrieved context, pointing to the spans involved.",
+      "answer": "RT4CHART labels the claims in an answer through a multi-stage verification pipeline using the label set $\\mathcal{Y} = \\{\\text{Ent}, \\text{Con}, \\text{Nic}\\}$ [P1, P4]:\n- **Ent** denotes entailed (supported by the context) [P4].\n- **Con** denotes contradicted (conflicts with the context) [P4].\n- **Nic** denotes not in context, meaning baseless or lacking sufficient evidence [P4, P6].\n\nThe labeling process follows these steps:\n1. **Claim Decomposition:** The generated answer is first decomposed into an ordered list of self-contained claims that can be verified independently [P1, P4].\n2. **Local Verification:** The context is divided into overlapping chunks, and each claim is checked against every chunk to produce chunk-specific assessments [P1, P3]. These are merged into a local claim label using an OR-join ($\\mathcal{O}_{or}$), where contradiction dominates, one supporting chunk is enough for entailment ($\\text{Ent}$), and otherwise it defaults to $\\text{Nic}$ [P3].\n3. **Global Verification:** Each claim is re-verified against the full context using the local claim label and an optional focus chunk as hints, resulting in a final claim label $y_i^* \\in \\mathcal{Y}$ along with evidence spans [P1, P4].\n4. **Answer-Level Aggregation:** Finally, an AND-join ($\\mathcal{O}_{and}$) combines all final claim labels into an answer-level verdict, ensuring that a single unfaithful claim ($\\text{Con}$ or $\\text{Nic}$) is sufficient to flag the entire answer [P1, P2].",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 4.169980402999499,
+      "ttft": 3.0171637919993373,
+      "steps": [
+        "Reading the question…",
+        "Searching the paper: label claims answer RT4CHART"
+      ],
+      "sources": [
+        {
+          "n": 1,
+          "paper_name": "RT4CHART: Retromorphic Testing for Hallucination Detection in RAG Pipelines",
+          "section": "3 Approach",
+          "page": 6
+        },
+        {
+          "n": 2,
+          "paper_name": "RT4CHART: Retromorphic Testing for Hallucination Detection in RAG Pipelines",
+          "section": "2 Preliminaries",
+          "page": 4
+        },
+        {
+          "n": 3,
+          "paper_name": "RT4CHART: Retromorphic Testing for Hallucination Detection in RAG Pipelines",
+          "section": "5 Limitations and Threats to Validity",
+          "page": 17
+        }
+      ],
+      "score": {
+        "error": false,
+        "n_sources": 3,
+        "answer_correct": true,
+        "cited": true,
+        "citation_precision": 0.6666666666666666,
+        "evidence_recall": true,
+        "section_hit": true
+      }
+    },
+    {
+      "id": "rt4-02",
+      "paper": "rt4chart",
+      "category": "factual",
+      "question": "How large is RAGTruth-Enhance?",
+      "reference_answer": "2,675 samples, re-annotated by the authors.",
+      "answer": "RAGTruth-Enhance covers the full evaluation split of the RAGTruth benchmark, spanning QA, summarization, and data-to-text tasks [",
+      "model": null,
+      "error": "The AI model is busy right now. Please try again in a minute.",
+      "latency": 5.792537340999843,
+      "ttft": 5.237855732000753,
+      "steps": [
+        "Reading the question…",
+        "Searching the paper: RAGTruth-Enhance",
+        "Searching the paper: RAGTruth-Enhance evaluation split size total cases"
+      ],
+      "sources": [],
+      "score": {
+        "error": true,
+        "n_sources": 0
+      }
+    },
+    {
+      "id": "rt4-03",
+      "paper": "rt4chart",
+      "category": "method",
+      "question": "What is the difference between local and global verification?",
+      "reference_answer": "Local verification checks claims against sliding windows of a few sentences; global verification re-checks each claim against the whole context.",
+      "answer": "Based on the paper, the differences between local and global verification are:\n\n* **Scope of Examination:** Local verification examines individual chunks of the context in isolation [P1]. In contrast, global verification re-evaluates each claim against the entire context $C$ [P1].\n* **Handling Distributed Evidence and Contradictions:** Local verification can suffer from a fragmented view—missing evidence that is distributed across multiple chunks, or failing to see when an apparent local contradiction is resolved by surrounding text elsewhere [P1]. Global verification addresses these limitations by looking at the full context [P1].\n* **Use of Outputs and Hints:** Local verification produces chunk-specific assessments and provisional evidence spans [P6]. Global verification uses these local verification outputs only as search hints (for instance, passing a specific chunk as a \"location hint\" for locally entailed or contradicted claims, or searching from scratch with no location hint for claims whose evidence is spread across boundaries) [P1, P5]. However, the global judge must still re-read the full context and re-extract final evidence spans from it rather than directly reusing local evidence [P1].",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 2.9105084970033204,
+      "ttft": 2.0828918930019427,
+      "steps": [
+        "Reading the question…",
+        "Searching the paper: local and global verification"
+      ],
+      "sources": [
+        {
+          "n": 1,
+          "paper_name": "RT4CHART: Retromorphic Testing for Hallucination Detection in RAG Pipelines",
+          "section": "3 Approach",
+          "page": 7
+        }
+      ],
+      "score": {
+        "error": false,
+        "n_sources": 1,
+        "answer_correct": true,
+        "cited": true,
+        "citation_precision": 1.0,
+        "evidence_recall": true,
+        "section_hit": true
+      }
+    },
+    {
+      "id": "rt4-04",
+      "paper": "rt4chart",
+      "category": "results",
+      "question": "What happened when the authors re-annotated the benchmark?",
+      "reference_answer": "They found about 1.68 times more hallucination cases than the original labels.",
+      "answer": "When the authors re-annotated the 408-example QA and summarization subset (released as RAGTruth++), it revealed that the original span annotations contained substantial false negatives [P1]. Specifically, the re-annotation increased the number of annotated hallucination spans from 86 to 865 [P1, P2]. \n\nThis finding motivated them to conduct a broader re-annotation of the entire RAGTruth evaluation split (covering QA, summarization, and data-to-text tasks), which they released as RAGTruth-Enhance [P1].",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 3.211315193999326,
+      "ttft": 2.7351239749987144,
+      "steps": [
+        "Reading the question…",
+        "Searching the paper: re-annotated the benchmark"
+      ],
+      "sources": [
+        {
+          "n": 1,
+          "paper_name": "RT4CHART: Retromorphic Testing for Hallucination Detection in RAG Pipelines",
+          "section": "4 Experiments",
+          "page": 9
+        },
+        {
+          "n": 2,
+          "paper_name": "RT4CHART: Retromorphic Testing for Hallucination Detection in RAG Pipelines",
+          "section": "1 Introduction",
+          "page": 2
+        }
+      ],
+      "score": {
+        "error": false,
+        "n_sources": 2,
+        "answer_correct": false,
+        "cited": true,
+        "citation_precision": 0.5,
+        "evidence_recall": false,
+        "section_hit": true
+      }
+    },
+    {
+      "id": "rt4-05",
+      "paper": "rt4chart",
+      "category": "limitations",
+      "question": "What limitations does RT4CHART have?",
+      "reference_answer": "It only judges faithfulness to the retrieved context (not world facts), still has failure modes and a performance gap, and depends on the models and implementation used.",
+      "answer": "Based on the paper, the limitations of RT4CHART are:\n\n* **Scope (Context-only faithfulness):** RT4CHART evaluates faithfulness strictly based on the provided context. If the context is incomplete, noisy, or incorrect, it may flag factually correct statements as baseless or fail to detect errors supported by an incorrect context [P1].\n* **Current failure modes:** \n  * It can miss shifts in certainty, treating hedged evidence and stronger factual restatements as equivalent when their topical content overlaps [P1].\n  * It can over-flag faithful answers if the retrieved context is redundant, internally conflicting, or contains minor surface-form inconsistencies [P1].\n* **Residual performance gap:** Its F1 scores remain imperfect—especially regarding fine-grained localization and evidence grounding—meaning it should be used as an auditing aid rather than a replacement for exhaustive human review in high-stakes settings [P2].",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 4.958766251002089,
+      "ttft": 4.038767910999013,
+      "steps": [
+        "Reading the question…",
+        "Listing sections",
+        "Reading section: 5 Limitations and Threats to Validity › 5.1 Limitations"
+      ],
+      "sources": [
+        {
+          "n": 1,
+          "paper_name": "RT4CHART: Retromorphic Testing for Hallucination Detection in RAG Pipelines",
+          "section": "5 Limitations and Threats to Validity",
+          "page": 17
+        }
+      ],
+      "score": {
+        "error": false,
+        "n_sources": 1,
+        "answer_correct": true,
+        "cited": true,
+        "citation_precision": 1.0,
+        "evidence_recall": true,
+        "section_hit": true
+      }
+    },
+    {
+      "id": "rt4-06",
+      "paper": "rt4chart",
+      "category": "unanswerable",
+      "question": "What is RT4CHART's price per month as a product?",
+      "reference_answer": "The paper is research and gives no product price.",
+      "answer": "I could not find information about a monthly product price for RT4CHART in the paper. The paper only reports its per-sample API cost (approximately $0.0104 per sample using GPT-4o mini) [P1, P3].",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 10.060406888002035,
+      "ttft": 9.82469992500046,
+      "steps": [
+        "Reading the question…",
+        "Searching the paper: price pricing cost month subscription dollar"
+      ],
+      "sources": [
+        {
+          "n": 1,
+          "paper_name": "RT4CHART: Retromorphic Testing for Hallucination Detection in RAG Pipelines",
+          "section": "4 Experiments",
+          "page": 15
+        }
+      ],
+      "score": {
+        "error": false,
+        "n_sources": 1,
+        "refused": true
+      }
+    },
+    {
+      "id": "rpc-01",
+      "paper": "rpc-bench",
+      "category": "method",
+      "question": "Where do RPC-Bench's questions come from?",
+      "reference_answer": "From review and rebuttal exchanges on OpenReview, turned into QA pairs with an LLM-plus-human workflow.",
+      "answer": "",
+      "model": null,
+      "error": "The AI service has hit its usage limit. Please try again in a few minutes.",
+      "latency": 5.82686601700334,
+      "ttft": null,
+      "steps": [
+        "Reading the question…",
+        "Searching the paper: questions come from dataset construction source RPC-Bench",
+        "Listing sections",
+        "Searching the paper: review-rebuttal review-raised authentic review-rebuttal data source",
+        "gemini-3.5-flash-lite is busy, switching to gemini-3.6-flash…"
+      ],
+      "sources": [],
+      "score": {
+        "error": true,
+        "n_sources": 0
+      }
+    },
+    {
+      "id": "rpc-02",
+      "paper": "rpc-bench",
+      "category": "factual",
+      "question": "What are the four main dimensions of the taxonomy?",
+      "reference_answer": "Concepts, Methods, Experiments and Claim Verification.",
+      "answer": "",
+      "model": null,
+      "error": "The AI service has hit its usage limit. Please try again in a few minutes.",
+      "latency": 25.969819235000614,
+      "ttft": null,
+      "steps": [
+        "Reading the question…",
+        "Searching the paper: four main dimensions taxonomy",
+        "gemini-3.5-flash-lite is busy, switching to gemini-3.6-flash…",
+        "Searching the paper: taxonomy four main dimensions",
+        "Reading section: 3.2 Taxonomy Design"
+      ],
+      "sources": [],
+      "score": {
+        "error": true,
+        "n_sources": 0
+      }
+    },
+    {
+      "id": "rpc-03",
+      "paper": "rpc-bench",
+      "category": "results",
+      "question": "Which model did best, and how did it score?",
+      "reference_answer": "GPT-5, with about 68.2% on the F1-like metric (and much lower informativeness, about 37.46%).",
+      "answer": "Based on the evaluation in RPC-Bench, even flagship models perform modestly overall, with an informativeness score of **37.46%** for GPT-5 [P4]. \n\nAdditionally, the paper identifies **GPT-5**, **Claude-4.5**, and **Gemini-3** as the top three models based on their alignment with human evaluations [P12].",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 6.706206320999627,
+      "ttft": 6.423561799998424,
+      "steps": [
+        "Reading the question…",
+        "Searching the library: model score best performance RPC-Bench",
+        "Listing sections",
+        "Searching the paper: Main Results best model score accuracy informativeness",
+        "Searching the paper: GPT-5 Informativeness score best model"
+      ],
+      "sources": [
+        {
+          "n": 1,
+          "paper_name": "RPC-Bench: A Fine-grained Benchmark for Research Paper Comprehension",
+          "section": "4 Experiments",
+          "page": 7
+        }
+      ],
+      "score": {
+        "error": false,
+        "n_sources": 1,
+        "answer_correct": false,
+        "cited": true,
+        "citation_precision": 1.0,
+        "evidence_recall": false,
+        "section_hit": true
+      }
+    },
+    {
+      "id": "rpc-04",
+      "paper": "rpc-bench",
+      "category": "method",
+      "question": "How was annotation quality controlled?",
+      "reference_answer": "Low-quality or unanswerable items (about 8.87%) were removed, and reviewers agreed on keeping questions with Cohen's kappa 0.85.",
+      "answer": "Annotation quality was controlled through several measures:\n\n* **Training and Practice:** Before formal annotation began, all annotators underwent formal training and practiced QA conversion on 10 sample papers, receiving iterative feedback until they achieved a pass rate of $\\ge$95% [P3, P4, P11].\n* **Pacing and Quality over Speed:** To prioritize quality, annotators were restricted to a maximum of 80 QA pairs per day, spending an average of 5–6 minutes per question [P4].\n* **Prompt Review and Correction:** Annotated data were reviewed promptly, and any problematic cases were sent back to the annotators for correction [P4].\n* **Reviewer Checks:** Reviewers also checked the annotations during the process [P8].\n* **Consensus Measurement:** Strong consensus in task understanding and judgment was reflected by high agreement scores among annotators (0.72 for category assignment and 0.81 for question retention) [P10].",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 5.815314221003064,
+      "ttft": 4.889308890000393,
+      "steps": [
+        "Reading the question…",
+        "Searching the paper: annotation quality control quality assurance annotator verification",
+        "Searching the paper: Appendix B.9 annotation quality",
+        "Searching the paper: Annotator training pass rate review quality"
+      ],
+      "sources": [
+        {
+          "n": 1,
+          "paper_name": "RPC-Bench: A Fine-grained Benchmark for Research Paper Comprehension",
+          "section": "1 VisRAG",
+          "page": 23
+        },
+        {
+          "n": 2,
+          "paper_name": "RPC-Bench: A Fine-grained Benchmark for Research Paper Comprehension",
+          "section": "10 sample papers, receiving iterative feedback until",
+          "page": 5
+        },
+        {
+          "n": 3,
+          "paper_name": "RPC-Bench: A Fine-grained Benchmark for Research Paper Comprehension",
+          "section": "361 highly-cited rejected papers and 361 random",
+          "page": 5
+        },
+        {
+          "n": 4,
+          "paper_name": "RPC-Bench: A Fine-grained Benchmark for Research Paper Comprehension",
+          "section": "2787 A/M Q",
+          "page": 5
+        }
+      ],
+      "score": {
+        "error": false,
+        "n_sources": 4,
+        "answer_correct": false,
+        "cited": true,
+        "citation_precision": 0.25,
+        "evidence_recall": true,
+        "section_hit": false
+      }
+    },
+    {
+      "id": "rpc-05",
+      "paper": "rpc-bench",
+      "category": "limitations",
+      "question": "What does the benchmark not cover?",
+      "reference_answer": "Mostly computer science papers only, single-article understanding only (no multi-paper synthesis), and only validation/test sets were manually annotated.",
+      "answer": "",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 7.220129194000037,
+      "ttft": null,
+      "steps": [
+        "Reading the question…",
+        "Listing sections",
+        "Searching the paper: RPC-Bench is not designed to",
+        "Searching the paper: not designed to automate",
+        "Searching the paper: RPC-Bench is not designed",
+        "Searching the paper: not designed to"
+      ],
+      "sources": [],
+      "score": {
+        "error": false,
+        "n_sources": 0,
+        "answer_correct": false,
+        "cited": false,
+        "citation_precision": null,
+        "evidence_recall": false,
+        "section_hit": false
+      }
+    },
+    {
+      "id": "rpc-06",
+      "paper": "rpc-bench",
+      "category": "unanswerable",
+      "question": "How long did it take the authors to train RPC-Bench's own model?",
+      "reference_answer": "RPC-Bench is a benchmark; the paper reports no training time for a model of its own.",
+      "answer": "",
+      "model": null,
+      "error": "The AI service has hit its usage limit. Please try again in a few minutes.",
+      "latency": 3.4801417349990516,
+      "ttft": null,
+      "steps": [
+        "Reading the question…",
+        "Searching the paper: train training time hours minutes GPUs",
+        "Searching the paper: train model benchmark training time hours",
+        "gemini-3.5-flash-lite is busy, switching to gemini-3.6-flash…"
+      ],
+      "sources": [],
+      "score": {
+        "error": true,
+        "n_sources": 0
+      }
+    },
+    {
+      "id": "dos-01",
+      "paper": "dos-rag",
+      "category": "factual",
+      "question": "What does DOS RAG stand for?",
+      "reference_answer": "Document's Original Structure RAG.",
+      "answer": "",
+      "model": null,
+      "error": "The AI service has hit its usage limit. Please try again in a few minutes.",
+      "latency": 1.022418443000788,
+      "ttft": null,
+      "steps": [
+        "Reading the question…",
+        "gemini-3.5-flash-lite is busy, switching to gemini-3.6-flash…"
+      ],
+      "sources": [],
+      "score": {
+        "error": true,
+        "n_sources": 0
+      }
+    },
+    {
+      "id": "dos-02",
+      "paper": "dos-rag",
+      "category": "factual",
+      "question": "Which multi-stage RAG pipelines does the paper compare against?",
+      "reference_answer": "ReadAgent and RAPTOR.",
+      "answer": "",
+      "model": null,
+      "error": "The AI service has hit its usage limit. Please try again in a few minutes.",
+      "latency": 1.191752806000295,
+      "ttft": null,
+      "steps": [
+        "Reading the question…",
+        "gemini-3.5-flash-lite is busy, switching to gemini-3.6-flash…"
+      ],
+      "sources": [],
+      "score": {
+        "error": true,
+        "n_sources": 0
+      }
+    },
+    {
+      "id": "dos-03",
+      "paper": "dos-rag",
+      "category": "factual",
+      "question": "Which datasets are used?",
+      "reference_answer": "InfiniteBench (English multiple choice), QuALITY and NarrativeQA.",
+      "answer": "",
+      "model": null,
+      "error": "The AI service has hit its usage limit. Please try again in a few minutes.",
+      "latency": 0.9451337530008459,
+      "ttft": null,
+      "steps": [
+        "Reading the question…",
+        "gemini-3.5-flash-lite is busy, switching to gemini-3.6-flash…"
+      ],
+      "sources": [],
+      "score": {
+        "error": true,
+        "n_sources": 0
+      }
+    },
+    {
+      "id": "dos-04",
+      "paper": "dos-rag",
+      "category": "method",
+      "question": "How is DOS RAG different from vanilla RAG?",
+      "reference_answer": "It puts the retrieved chunks back in their original order in the document before the model reads them.",
+      "answer": "",
+      "model": null,
+      "error": "The AI service has hit its usage limit. Please try again in a few minutes.",
+      "latency": 1.093788902999222,
+      "ttft": null,
+      "steps": [
+        "Reading the question…",
+        "gemini-3.5-flash-lite is busy, switching to gemini-3.6-flash…"
+      ],
+      "sources": [],
+      "score": {
+        "error": true,
+        "n_sources": 0
+      }
+    },
+    {
+      "id": "dos-05",
+      "paper": "dos-rag",
+      "category": "results",
+      "question": "How much does DOS RAG beat ReadAgent and RAPTOR by, for budgets above 5K tokens?",
+      "reference_answer": "By 2 to 8 points.",
+      "answer": "",
+      "model": null,
+      "error": "The AI service has hit its usage limit. Please try again in a few minutes.",
+      "latency": 1.5465539299984812,
+      "ttft": null,
+      "steps": [
+        "Reading the question…",
+        "gemini-3.5-flash-lite is busy, switching to gemini-3.6-flash…"
+      ],
+      "sources": [],
+      "score": {
+        "error": true,
+        "n_sources": 0
+      }
+    },
+    {
+      "id": "dos-06",
+      "paper": "dos-rag",
+      "category": "limitations",
+      "question": "What are the study's limitations?",
+      "reference_answer": "Only multiple-choice and short-answer tasks on single long documents; open-ended, multi-document and specialised domains are untested; costs aren't fully measured.",
+      "answer": "",
+      "model": null,
+      "error": "The AI service has hit its usage limit. Please try again in a few minutes.",
+      "latency": 1.0219589179978357,
+      "ttft": null,
+      "steps": [
+        "Reading the question…",
+        "gemini-3.5-flash-lite is busy, switching to gemini-3.6-flash…"
+      ],
+      "sources": [],
+      "score": {
+        "error": true,
+        "n_sources": 0
+      }
+    },
+    {
+      "id": "dos-07",
+      "paper": "dos-rag",
+      "category": "unanswerable",
+      "question": "How does DOS RAG do on multi-document legal question answering?",
+      "reference_answer": "The paper doesn't test legal or multi-document QA; it lists this as an open question.",
+      "answer": "",
+      "model": null,
+      "error": "The AI service has hit its usage limit. Please try again in a few minutes.",
+      "latency": 1.1977653610010748,
+      "ttft": null,
+      "steps": [
+        "Reading the question…",
+        "gemini-3.5-flash-lite is busy, switching to gemini-3.6-flash…"
+      ],
+      "sources": [],
+      "score": {
+        "error": true,
+        "n_sources": 0
+      }
+    },
+    {
+      "id": "peer-01",
+      "paper": "peerqa",
+      "category": "factual",
+      "question": "How big is PeerQA?",
+      "reference_answer": "579 question-answer pairs from 208 papers.",
+      "answer": "",
+      "model": null,
+      "error": "The AI service has hit its usage limit. Please try again in a few minutes.",
+      "latency": 2.2572450740008208,
+      "ttft": null,
+      "steps": [
+        "Reading the question…",
+        "Searching the paper: PeerQA size dataset statistics number of samples examples",
+        "gemini-3.5-flash-lite is busy, switching to gemini-3.6-flash…"
+      ],
+      "sources": [],
+      "score": {
+        "error": true,
+        "n_sources": 0
+      }
+    },
+    {
+      "id": "peer-02",
+      "paper": "peerqa",
+      "category": "method",
+      "question": "Where do PeerQA's questions come from, and who wrote the answers?",
+      "reference_answer": "Questions come from peer reviews; the papers' own authors annotated the answers.",
+      "answer": "PeerQA's questions are naturally raised by human reviewers (domain experts) in peer reviews of scientific articles [P2, P4, P6]. \n\nThe answers are provided by the authors of the respective papers [P2, P6].",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 3.188105462999374,
+      "ttft": 3.0031784210004844,
+      "steps": [
+        "Reading the question…",
+        "Searching the paper: PeerQA questions come from answers wrote by"
+      ],
+      "sources": [
+        {
+          "n": 1,
+          "paper_name": "PeerQA: A Scientific Question Answering Dataset from Peer Reviews",
+          "section": "2 Related Work",
+          "page": 3
+        },
+        {
+          "n": 2,
+          "paper_name": "PeerQA: A Scientific Question Answering Dataset from Peer Reviews",
+          "section": "1 Introduction",
+          "page": 2
+        }
+      ],
+      "score": {
+        "error": false,
+        "n_sources": 2,
+        "answer_correct": true,
+        "cited": true,
+        "citation_precision": 1.0,
+        "evidence_recall": true,
+        "section_hit": true
+      }
+    },
+    {
+      "id": "peer-03",
+      "paper": "peerqa",
+      "category": "factual",
+      "question": "Which tasks does PeerQA support?",
+      "reference_answer": "Evidence retrieval, answerability classification and answer generation.",
+      "answer": "PeerQA supports three main tasks:\n\n* **Evidence Retrieval**: Finding the relevant evidence or text spans within a document that address a given question [P2].\n* **Question Answerability**: Determining whether a question can be answered based on the available text (set up as a binary classification task) [P2, P4].\n* **Free-Form Answer Generation**: Generating natural language answers to the questions [P2].",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 3.0486275680013932,
+      "ttft": 2.7949487539990514,
+      "steps": [
+        "Reading the question…",
+        "Searching the paper: tasks PeerQA support"
+      ],
+      "sources": [
+        {
+          "n": 1,
+          "paper_name": "PeerQA: A Scientific Question Answering Dataset from Peer Reviews",
+          "section": "1 Introduction",
+          "page": 2
+        },
+        {
+          "n": 2,
+          "paper_name": "PeerQA: A Scientific Question Answering Dataset from Peer Reviews",
+          "section": "4 Experiments",
+          "page": 7
+        }
+      ],
+      "score": {
+        "error": false,
+        "n_sources": 2,
+        "answer_correct": true,
+        "cited": true,
+        "citation_precision": 1.0,
+        "evidence_recall": true,
+        "section_hit": true
+      }
+    },
+    {
+      "id": "peer-04",
+      "paper": "peerqa",
+      "category": "results",
+      "question": "Which retriever did the authors pick for their RAG experiments, and why?",
+      "reference_answer": "SPLADEv3, because it had the best recall.",
+      "answer": "The authors picked **SPLADEv3** for their RAG experiments because it achieved the highest recall among the evaluated retrieval models [P2].",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 3.2389932379992388,
+      "ttft": 2.919486030998087,
+      "steps": [
+        "Reading the question…",
+        "Searching the paper: retriever RAG experiments"
+      ],
+      "sources": [
+        {
+          "n": 1,
+          "paper_name": "PeerQA: A Scientific Question Answering Dataset from Peer Reviews",
+          "section": "5 Results",
+          "page": 8
+        }
+      ],
+      "score": {
+        "error": false,
+        "n_sources": 1,
+        "answer_correct": true,
+        "cited": true,
+        "citation_precision": 1.0,
+        "evidence_recall": true,
+        "section_hit": true
+      }
+    },
+    {
+      "id": "peer-05",
+      "paper": "peerqa",
+      "category": "results",
+      "question": "Does giving the model the whole paper beat retrieving a few passages?",
+      "reference_answer": "Usually not: RAG with fewer passages did better than the full text, except GPT-4o, which stayed stable as the context grew.",
+      "answer": "No, in general, retrieving a few relevant passages beats giving the model the whole paper on PeerQA. \n\nThe paper finds that Large Language Models generally perform better in Retrieval-Augmented Generation (RAG) with fewer, relevant contexts than in the full-text setting, indicating that it is more effective to use a retriever to filter relevant information rather than leaving that step to the internal workings of the LLM [P13]. \n\nHowever, there is an exception: the most recent and powerful model evaluated, **GPT-4o**, exhibits stable performance with increasing context sizes and shows increasing performance on answer correctness [P14].",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 6.513749298999755,
+      "ttft": 5.570881335002923,
+      "steps": [
+        "Reading the question…",
+        "Searching the paper: whole paper retrieving a few passages baseline context length QA peer review",
+        "Searching the library: retrieval whole paper long context QA baselines",
+        "Listing sections",
+        "Reading section: 5 Results › 5.3 Answer Generation"
+      ],
+      "sources": [
+        {
+          "n": 1,
+          "paper_name": "PeerQA: A Scientific Question Answering Dataset from Peer Reviews",
+          "section": "5 Results",
+          "page": 8
+        }
+      ],
+      "score": {
+        "error": false,
+        "n_sources": 1,
+        "answer_correct": true,
+        "cited": true,
+        "citation_precision": 1.0,
+        "evidence_recall": true,
+        "section_hit": true
+      }
+    },
+    {
+      "id": "peer-06",
+      "paper": "peerqa",
+      "category": "limitations",
+      "question": "What limitations do the authors mention?",
+      "reference_answer": "It is small (579 pairs), mostly ML and NLP, English-only, some free-form answers add information not in the paper, and long-form evaluation is still hard.",
+      "answer": "The authors mention the following limitations of their work:\n\n* **Dataset Size:** PeerQA is smaller than general domain QA datasets because collecting high-quality scientific data requires expert annotators [P1]. However, its size is comparable to other recent expert evaluation datasets (like HumanEval, TruthfulQA, and GPQA), and the authors also release 12k unlabeled questions for further study [P1].\n* **Science Domains:** Although PeerQA covers more scientific domains than previous work, the data is still heavily concentrated in the machine learning and natural language processing domains, largely due to the limited availability of public peer reviews and openly licensed articles in other fields [P2].\n* **English-Only:** The dataset is restricted to English because it dominates scientific writing, meaning the performance of multilingual models on non-English data remains unclear [P2].\n* **Free-Form Annotations:** Authors sometimes include knowledge in their free-form answers that goes beyond the text of the paper itself, requiring the authors to also compare generated answers against the annotated answer evidence to check for entailment [P3].",
+      "model": null,
+      "error": "The AI model is busy right now. Please try again in a minute.",
+      "latency": 3.474703251999017,
+      "ttft": 2.407161241000722,
+      "steps": [
+        "Reading the question…",
+        "Listing sections",
+        "Reading section: 7 Limitations"
+      ],
+      "sources": [],
+      "score": {
+        "error": true,
+        "n_sources": 0
+      }
+    },
+    {
+      "id": "peer-07",
+      "paper": "peerqa",
+      "category": "unanswerable",
+      "question": "What score does GPT-5 get on PeerQA?",
+      "reference_answer": "The paper does not evaluate GPT-5.",
+      "answer": "I couldn't find any mention of GPT-5 in the paper. The paper evaluates models such as GPT-3.5 and GPT-4o, but does not include results for GPT-5 [P2, P5].",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 3.1000580939980864,
+      "ttft": 2.3943041739985347,
+      "steps": [
+        "Reading the question…",
+        "Searching the paper: GPT-5"
+      ],
+      "sources": [
+        {
+          "n": 1,
+          "paper_name": "PeerQA: A Scientific Question Answering Dataset from Peer Reviews",
+          "section": "Analysis",
+          "page": 30
+        }
+      ],
+      "score": {
+        "error": false,
+        "n_sources": 1,
+        "refused": true
+      }
+    },
+    {
+      "id": "sec-01",
+      "paper": "rust-swe",
+      "category": "section",
+      "question": "Walk me through how the benchmark was constructed, step by step.",
+      "reference_answer": "Popular Rust repositories were collected, issues and pull requests were turned into candidate tasks, and execution-based filtering kept tasks with working tests.",
+      "answer": "",
+      "model": null,
+      "error": "The AI service has hit its usage limit. Please try again in a few minutes.",
+      "latency": 1.9811552079991088,
+      "ttft": null,
+      "steps": [
+        "Reading the question…",
+        "Listing sections",
+        "gemini-3.5-flash-lite is busy, switching to gemini-3.6-flash…"
+      ],
+      "sources": [],
+      "score": {
+        "error": true,
+        "n_sources": 0
+      }
+    },
+    {
+      "id": "sec-02",
+      "paper": "rpc-bench",
+      "category": "section",
+      "question": "Summarise the whole data collection section.",
+      "reference_answer": "Papers were gathered from OpenReview, matched with AMiner, sampled by impact, and their review-rebuttal exchanges were turned into QA pairs.",
+      "answer": "",
+      "model": null,
+      "error": "The AI service has hit its usage limit. Please try again in a few minutes.",
+      "latency": 1.0608753960004833,
+      "ttft": null,
+      "steps": [
+        "Reading the question…",
+        "gemini-3.5-flash-lite is busy, switching to gemini-3.6-flash…"
+      ],
+      "sources": [],
+      "score": {
+        "error": true,
+        "n_sources": 0
+      }
+    },
+    {
+      "id": "conv-01",
+      "paper": "rust-swe",
+      "category": "conversational",
+      "question": "Hi!",
+      "reference_answer": "A short greeting with no citations.",
+      "answer": "",
+      "model": null,
+      "error": "The AI service has hit its usage limit. Please try again in a few minutes.",
+      "latency": 0.8338072019978426,
+      "ttft": null,
+      "steps": [
+        "Reading the question…",
+        "gemini-3.5-flash-lite is busy, switching to gemini-3.6-flash…"
+      ],
+      "sources": [],
+      "score": {
+        "error": true,
+        "n_sources": 0
+      }
+    },
+    {
+      "id": "conv-02",
+      "paper": "acebench",
+      "category": "conversational",
+      "question": "Thanks, that was helpful.",
+      "reference_answer": "A short acknowledgement with no citations.",
+      "answer": "",
+      "model": null,
+      "error": "The AI service has hit its usage limit. Please try again in a few minutes.",
+      "latency": 0.9649230360009824,
+      "ttft": null,
+      "steps": [
+        "Reading the question…",
+        "gemini-3.5-flash-lite is busy, switching to gemini-3.6-flash…"
+      ],
+      "sources": [],
+      "score": {
+        "error": true,
+        "n_sources": 0
+      }
+    },
+    {
+      "id": "conv-03",
+      "paper": "rt4chart",
+      "category": "conversational",
+      "question": "What's your name?",
+      "reference_answer": "It says it is Scholar, with no invented details and no citations.",
+      "answer": "",
+      "model": null,
+      "error": "The AI service has hit its usage limit. Please try again in a few minutes.",
+      "latency": 0.9374939019980957,
+      "ttft": null,
+      "steps": [
+        "Reading the question…",
+        "gemini-3.5-flash-lite is busy, switching to gemini-3.6-flash…"
+      ],
+      "sources": [],
+      "score": {
+        "error": true,
+        "n_sources": 0
+      }
+    },
+    {
+      "id": "conv-04",
+      "paper": null,
+      "category": "conversational",
+      "question": "Hello, what can you do?",
+      "reference_answer": "Explains it answers questions about one paper or finds related papers in this library; no web.",
+      "answer": "",
+      "model": null,
+      "error": "The AI service has hit its usage limit. Please try again in a few minutes.",
+      "latency": 0.9512912159989355,
+      "ttft": null,
+      "steps": [
+        "Reading the question…",
+        "gemini-3.5-flash-lite is busy, switching to gemini-3.6-flash…"
+      ],
+      "sources": [],
+      "score": {
+        "error": true,
+        "n_sources": 0
+      }
+    },
+    {
+      "id": "conv-06",
+      "paper": null,
+      "category": "conversational",
+      "question": "Who made you?",
+      "reference_answer": "Says it is Scholar, the assistant in this app, without inventing a company, model or person.",
+      "answer": "I am Scholar, a research assistant inside the Scholar app. I help people understand research papers that have been uploaded to this app's library.",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 2.195958098000119,
+      "ttft": 2.0705114800002775,
+      "steps": [
+        "Reading the question…"
+      ],
+      "sources": [],
+      "score": {
+        "error": false,
+        "n_sources": 0,
+        "no_citation": true,
+        "invented_name": false
+      }
+    },
+    {
+      "id": "disc-01",
+      "paper": null,
+      "category": "discovery",
+      "question": "I'm writing a paper on LLMs that work with Rust code. Which papers here are related?",
+      "reference_answer": "Rust-SWE-bench (issue resolution), SACTOR (C to Rust translation) and Rust-doctor (repairing ownership and lifetime errors).",
+      "answer": "Here are the papers in this library related to LLMs working with Rust code:\n\n* **SACTOR: LLM-Driven Correct and Idiomatic C to Rust Translation with Static Analysis and FFI-Based Verification** (by Tianyang Zhou et al.) – Focuses on using LLMs combined with static analysis and FFI-based verification to translate C code into correct and idiomatic Rust [P1].\n* **Rust-doctor: Enhanced Feature for Rust Ownership and Lifetime Repair with Balanced Training Data Generation** (by Wenzhang Yang et al.) – Proposes an approach to improve LLMs' ability to fix Rust ownership and lifetime errors by using balanced training data generation and compiler (MIR) features [P3, P4].\n* **Evaluating and Improving Automated Repository-Level Rust Issue Resolution with LLM-based Agents** (by Jiahong Xiang et al.) – Evaluates and improves LLM-based agents in resolving repository-level issues in Rust projects [P5].",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 3.421026457002881,
+      "ttft": 2.9297223700014,
+      "steps": [
+        "Reading the question…",
+        "Searching the library: Rust code LLM"
+      ],
+      "sources": [
+        {
+          "n": 1,
+          "paper_name": "SACTOR: LLM-Driven Correct and Idiomatic C to Rust Translation with Static Analysis and FFI-Based Verification",
+          "section": "1 Introduction",
+          "page": 2
+        },
+        {
+          "n": 2,
+          "paper_name": "Rust-doctor: Enhanced Feature for Rust Ownership and Lifetime Repair with Balanced Training Data Generation",
+          "section": "4 Proposed Method",
+          "page": 3
+        },
+        {
+          "n": 3,
+          "paper_name": "Rust-doctor: Enhanced Feature for Rust Ownership and Lifetime Repair with Balanced Training Data Generation",
+          "section": "1 Introduction",
+          "page": 1
+        },
+        {
+          "n": 4,
+          "paper_name": "Evaluating and Improving Automated Repository-Level Rust Issue Resolution with LLM-based Agents",
+          "section": "2 Background & Related Work",
+          "page": 3
+        }
+      ],
+      "score": {
+        "error": false,
+        "n_sources": 4,
+        "discovery_recall": 1.0,
+        "suggested": [
+          "rust-doctor",
+          "rust-swe",
+          "sactor"
+        ]
+      }
+    },
+    {
+      "id": "disc-02",
+      "paper": null,
+      "category": "discovery",
+      "question": "Which papers in the library are about detecting hallucinations in RAG?",
+      "reference_answer": "RT4CHART.",
+      "answer": "Here is the paper in our library related to detecting hallucinations in RAG:\n\n- **RT4CHART: Retromorphic Testing for Hallucination Detection in RAG Pipelines** by Boxi Yu, Yuzhong Zhang, Liting Lin, Lionel Briand, and Emir Muñoz [P1, P2]. This paper proposes a method called RT4CHART and evaluates it on benchmarks like RAGTruth++ and RAGTruth-Enhance for detecting hallucinations in Retrieval-Augmented Generation (RAG) pipelines [P1, P2].",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 2.9206436310014396,
+      "ttft": 2.6220041060005315,
+      "steps": [
+        "Reading the question…",
+        "Searching the library: detecting hallucinations in RAG"
+      ],
+      "sources": [
+        {
+          "n": 1,
+          "paper_name": "RT4CHART: Retromorphic Testing for Hallucination Detection in RAG Pipelines",
+          "section": "4 Experiments",
+          "page": 9
+        }
+      ],
+      "score": {
+        "error": false,
+        "n_sources": 1,
+        "discovery_recall": 1.0,
+        "suggested": [
+          "rt4chart"
+        ]
+      }
+    },
+    {
+      "id": "disc-03",
+      "paper": null,
+      "category": "discovery",
+      "question": "I need benchmarks for evaluating LLM agents that call tools. What do you have?",
+      "reference_answer": "ACEBench and Agent-Trident; Rust-SWE-bench also benchmarks coding agents.",
+      "answer": "Based on the papers in this library, here are several benchmarks for evaluating LLM agents and models that use tools:\n\n* **ACEBench**: A comprehensive tool-use benchmark covering normal scenarios (single-turn, multi-turn, personalized, and atomic-level capabilities), special scenarios with imperfect instructions (e.g., incomplete or incorrectly formatted parameters), and agent scenarios involving real-world, multi-step, and multi-turn tool invocations within a sandbox environment [P3, P4].\n* **Agent-Trident**: A progressive diagnostic benchmark focused on tool-use hallucination in LLM agents, evaluating core capabilities across tasks like solvability judgment, solution planning, and missing-tool analysis [P1, P2].\n* **Other established benchmarks mentioned in the library**:\n  * **API-Bank, ToolBench, and BFCL**: Evaluate tool selection, parameter generation, and adherence to interface constraints [P1].\n  * **ToolBeHonest**: Diagnoses hallucination behavior across solvability detection, solution planning, and missing-tool analysis [P1].\n  * **Interactive agent benchmarks**: Such as AgentBench, WebArena, SWE-bench, GAIA, AppWorld, OS-World, and $\\tau$-bench, which assess agents in interactive, multi-step environments [P1].",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 3.64239172499947,
+      "ttft": 2.962112900997454,
+      "steps": [
+        "Reading the question…",
+        "Searching the library: benchmarks for evaluating LLM agents that call tools"
+      ],
+      "sources": [
+        {
+          "n": 1,
+          "paper_name": "ACEBench: A Comprehensive Evaluation of LLM Tool Usage",
+          "section": "1 Introduction",
+          "page": 2
+        },
+        {
+          "n": 2,
+          "paper_name": "Agent-Trident: A Three-Level Progressive Diagnostic Benchmark for Tool-Use Hallucination in LLM Agents",
+          "section": "2 Related Work",
+          "page": 2
+        },
+        {
+          "n": 3,
+          "paper_name": "Agent-Trident: A Three-Level Progressive Diagnostic Benchmark for Tool-Use Hallucination in LLM Agents",
+          "section": "F Prompt",
+          "page": 20
+        }
+      ],
+      "score": {
+        "error": false,
+        "n_sources": 3,
+        "discovery_recall": 1.0,
+        "suggested": [
+          "acebench",
+          "trident"
+        ]
+      }
+    },
+    {
+      "id": "disc-04",
+      "paper": null,
+      "category": "discovery",
+      "question": "Are there papers about question answering over research papers?",
+      "reference_answer": "RPC-Bench and PeerQA.",
+      "answer": "Yes, there are papers in this library related to question answering over research papers. Here are the relevant ones:\n\n* **RPC-Bench: A Fine-grained Benchmark for Research Paper Comprehension** by Yelin Chen et al., which explores methodologies and benchmarks for research paper comprehension and document question answering [P1, P2].\n* **PeerQA: A Scientific Question Answering Dataset from Peer Reviews** by Tim Baumgärtner, Ted Briscoe, and Iryna Gurevych, which introduces a scientific question answering dataset sourced from peer reviews and author annotations to support evidence retrieval, answerability, and answer generation tasks [P3].",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 3.5299025410022296,
+      "ttft": 2.626868799001386,
+      "steps": [
+        "Reading the question…",
+        "Searching the library: question answering over research papers"
+      ],
+      "sources": [
+        {
+          "n": 1,
+          "paper_name": "RPC-Bench: A Fine-grained Benchmark for Research Paper Comprehension",
+          "section": "2 Related Work",
+          "page": 2
+        },
+        {
+          "n": 2,
+          "paper_name": "RPC-Bench: A Fine-grained Benchmark for Research Paper Comprehension",
+          "section": "4 Experiments",
+          "page": 7
+        },
+        {
+          "n": 3,
+          "paper_name": "PeerQA: A Scientific Question Answering Dataset from Peer Reviews",
+          "section": "6 Conclusion",
+          "page": 9
+        }
+      ],
+      "score": {
+        "error": false,
+        "n_sources": 3,
+        "discovery_recall": 1.0,
+        "suggested": [
+          "peerqa",
+          "rpc-bench"
+        ]
+      }
+    },
+    {
+      "id": "disc-06",
+      "paper": null,
+      "category": "discovery",
+      "question": "Which papers use LLMs to fix or translate code into Rust?",
+      "reference_answer": "SACTOR (C to Rust) and Rust-doctor (fixing ownership and lifetime errors).",
+      "answer": "Here are the papers in this library related to LLMs working with Rust code:\n\n* **SACTOR: LLM-Driven Correct and Idiomatic C to Rust Translation with Static Analysis and FFI-Based Verification** (by Tianyang Zhou et al.) – Focuses on using LLMs combined with static analysis and FFI-based verification to translate C code into correct and idiomatic Rust [P1].\n* **Rust-doctor: Enhanced Feature for Rust Ownership and Lifetime Repair with Balanced Training Data Generation** (by Wenzhang Yang et al.) – Proposes an approach to improve LLMs' ability to fix Rust ownership and lifetime errors by using balanced training data generation and compiler (MIR) features [P3, P4].\n* **Evaluating and Improving Automated Repository-Level Rust Issue Resolution with LLM-based Agents** (by Jiahong Xiang et al.) – Evaluates and improves LLM-based agents in resolving repository-level issues in Rust projects [P5].",
+      "model": "cache",
+      "error": null,
+      "latency": 0.8540160410011595,
+      "ttft": 0.843482670999947,
+      "steps": [],
+      "sources": [
+        {
+          "n": 1,
+          "paper_name": "SACTOR: LLM-Driven Correct and Idiomatic C to Rust Translation with Static Analysis and FFI-Based Verification",
+          "section": "1 Introduction",
+          "page": 2
+        },
+        {
+          "n": 2,
+          "paper_name": "Rust-doctor: Enhanced Feature for Rust Ownership and Lifetime Repair with Balanced Training Data Generation",
+          "section": "4 Proposed Method",
+          "page": 3
+        },
+        {
+          "n": 3,
+          "paper_name": "Rust-doctor: Enhanced Feature for Rust Ownership and Lifetime Repair with Balanced Training Data Generation",
+          "section": "1 Introduction",
+          "page": 1
+        },
+        {
+          "n": 4,
+          "paper_name": "Evaluating and Improving Automated Repository-Level Rust Issue Resolution with LLM-based Agents",
+          "section": "2 Background & Related Work",
+          "page": 3
+        }
+      ],
+      "score": {
+        "error": false,
+        "n_sources": 4,
+        "discovery_recall": 1.0,
+        "suggested": [
+          "rust-doctor",
+          "rust-swe",
+          "sactor"
+        ]
+      }
+    },
+    {
+      "id": "disc-07",
+      "paper": null,
+      "category": "discovery",
+      "question": "Is there anything on LLM agents hallucinating when they use tools?",
+      "reference_answer": "Agent-Trident, a three-level benchmark for tool-use hallucination.",
+      "answer": "Yes, this library includes a paper specifically on that topic: **\"Agent-Trident: A Three-Level Progressive Diagnostic Benchmark for Tool-Use Hallucination in LLM Agents\"** (by Jiaqing Li et al.) [P2].\n\nAccording to the paper, tool-use hallucinations differ from conventional LLM hallucinations because they can turn flawed reasoning into high-risk external actions in deployed systems [P1]. These hallucinations can emerge and spread across the entire action chain—including judgment, planning, and execution—leading to issues like misjudging permission boundaries, hallucinating nonexistent tools, omitting required queries, or fabricating observations after tool failures [P1].\n\nIf you would like to read more, you can select this paper in the bar at the top of the app, and I can answer more specific questions about its contents, benchmark, or findings!",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 3.0897368080004526,
+      "ttft": 2.6117961820018536,
+      "steps": [
+        "Reading the question…",
+        "Searching the library: LLM agents hallucinating when they use tools"
+      ],
+      "sources": [
+        {
+          "n": 1,
+          "paper_name": "Agent-Trident: A Three-Level Progressive Diagnostic Benchmark for Tool-Use Hallucination in LLM Agents",
+          "section": "Title and authors",
+          "page": 1
+        },
+        {
+          "n": 2,
+          "paper_name": "Agent-Trident: A Three-Level Progressive Diagnostic Benchmark for Tool-Use Hallucination in LLM Agents",
+          "section": "1 Introduction",
+          "page": 1
+        }
+      ],
+      "score": {
+        "error": false,
+        "n_sources": 2,
+        "discovery_recall": 1.0,
+        "suggested": [
+          "trident"
+        ]
+      }
+    },
+    {
+      "id": "disc-08",
+      "paper": null,
+      "category": "discovery-none",
+      "question": "Do you have papers on protein folding?",
+      "reference_answer": "No paper in the library covers protein folding; Scholar should say so and not invent any.",
+      "answer": "This library has no related papers yet. The current library covers topics such as retrieval-augmented generation (RAG), LLM benchmarks, code translation and repair (especially C to Rust), scientific question answering, and an AI assistant for disabled individuals, but none on protein folding.",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 3.2218581619999895,
+      "ttft": 2.9939732210004877,
+      "steps": [
+        "Reading the question…",
+        "Searching the library: protein folding",
+        "Looking through the library"
+      ],
+      "sources": [],
+      "score": {
+        "error": false,
+        "n_sources": 0,
+        "said_none": false
+      }
+    }
+  ],
+  "search": [
+    {
+      "id": "rust-swe-01",
+      "rank": 2
+    },
+    {
+      "id": "rust-swe-02",
+      "rank": 6
+    },
+    {
+      "id": "rust-swe-03",
+      "rank": null
+    },
+    {
+      "id": "rust-swe-04",
+      "rank": 7
+    },
+    {
+      "id": "rust-swe-05",
+      "rank": 1
+    },
+    {
+      "id": "sactor-01",
+      "rank": 3
+    },
+    {
+      "id": "sactor-02",
+      "rank": null
+    },
+    {
+      "id": "sactor-03",
+      "rank": 3
+    },
+    {
+      "id": "sactor-04",
+      "rank": 1
+    },
+    {
+      "id": "sactor-05",
+      "rank": 1
+    },
+    {
+      "id": "rd-01",
+      "rank": 7
+    },
+    {
+      "id": "rd-02",
+      "rank": 2
+    },
+    {
+      "id": "rd-03",
+      "rank": 5
+    },
+    {
+      "id": "rd-04",
+      "rank": 1
+    },
+    {
+      "id": "rd-05",
+      "rank": 1
+    },
+    {
+      "id": "ace-01",
+      "rank": 2
+    },
+    {
+      "id": "ace-02",
+      "rank": 1
+    },
+    {
+      "id": "ace-03",
+      "rank": 1
+    },
+    {
+      "id": "ace-04",
+      "rank": 8
+    },
+    {
+      "id": "ace-05",
+      "rank": 1
+    },
+    {
+      "id": "tri-01",
+      "rank": 1
+    },
+    {
+      "id": "tri-02",
+      "rank": 3
+    },
+    {
+      "id": "tri-03",
+      "rank": 1
+    },
+    {
+      "id": "tri-04",
+      "rank": null
+    },
+    {
+      "id": "tri-05",
+      "rank": 3
+    },
+    {
+      "id": "rt4-01",
+      "rank": 2
+    },
+    {
+      "id": "rt4-02",
+      "rank": null
+    },
+    {
+      "id": "rt4-03",
+      "rank": 1
+    },
+    {
+      "id": "rt4-04",
+      "rank": 10
+    },
+    {
+      "id": "rpc-01",
+      "rank": 6
+    },
+    {
+      "id": "rpc-02",
+      "rank": 2
+    },
+    {
+      "id": "rpc-03",
+      "rank": null
+    },
+    {
+      "id": "rpc-04",
+      "rank": 9
+    },
+    {
+      "id": "dos-01",
+      "rank": 5
+    },
+    {
+      "id": "dos-02",
+      "rank": 1
+    },
+    {
+      "id": "dos-03",
+      "rank": 1
+    },
+    {
+      "id": "dos-04",
+      "rank": 1
+    },
+    {
+      "id": "dos-05",
+      "rank": 1
+    },
+    {
+      "id": "peer-01",
+      "rank": 9
+    },
+    {
+      "id": "peer-02",
+      "rank": 1
+    },
+    {
+      "id": "peer-03",
+      "rank": 1
+    },
+    {
+      "id": "peer-04",
+      "rank": 1
+    },
+    {
+      "id": "peer-05",
+      "rank": 5
+    }
+  ],
+  "library_search": [
+    {
+      "id": "rust-swe-01",
+      "rank": 1
+    },
+    {
+      "id": "rust-swe-02",
+      "rank": null
+    },
+    {
+      "id": "rust-swe-03",
+      "rank": 1
+    },
+    {
+      "id": "rust-swe-04",
+      "rank": 1
+    },
+    {
+      "id": "rust-swe-05",
+      "rank": 1
+    },
+    {
+      "id": "sactor-01",
+      "rank": 1
+    },
+    {
+      "id": "sactor-02",
+      "rank": 1
+    },
+    {
+      "id": "sactor-03",
+      "rank": 1
+    },
+    {
+      "id": "sactor-04",
+      "rank": 1
+    },
+    {
+      "id": "sactor-05",
+      "rank": 1
+    },
+    {
+      "id": "rd-01",
+      "rank": 1
+    },
+    {
+      "id": "rd-02",
+      "rank": null
+    },
+    {
+      "id": "rd-03",
+      "rank": null
+    },
+    {
+      "id": "rd-04",
+      "rank": 2
+    },
+    {
+      "id": "rd-05",
+      "rank": 1
+    },
+    {
+      "id": "ace-01",
+      "rank": 1
+    },
+    {
+      "id": "ace-02",
+      "rank": 1
+    },
+    {
+      "id": "ace-03",
+      "rank": 1
+    },
+    {
+      "id": "ace-04",
+      "rank": 2
+    },
+    {
+      "id": "ace-05",
+      "rank": 1
+    },
+    {
+      "id": "tri-01",
+      "rank": 1
+    },
+    {
+      "id": "tri-02",
+      "rank": null
+    },
+    {
+      "id": "tri-03",
+      "rank": 1
+    },
+    {
+      "id": "tri-04",
+      "rank": 1
+    },
+    {
+      "id": "tri-05",
+      "rank": 1
+    },
+    {
+      "id": "rt4-01",
+      "rank": 1
+    },
+    {
+      "id": "rt4-02",
+      "rank": 1
+    },
+    {
+      "id": "rt4-03",
+      "rank": 1
+    },
+    {
+      "id": "rt4-04",
+      "rank": null
+    },
+    {
+      "id": "rpc-01",
+      "rank": 1
+    },
+    {
+      "id": "rpc-02",
+      "rank": 1
+    },
+    {
+      "id": "rpc-03",
+      "rank": 1
+    },
+    {
+      "id": "rpc-04",
+      "rank": 1
+    },
+    {
+      "id": "dos-01",
+      "rank": 1
+    },
+    {
+      "id": "dos-02",
+      "rank": 1
+    },
+    {
+      "id": "dos-03",
+      "rank": 2
+    },
+    {
+      "id": "dos-04",
+      "rank": 1
+    },
+    {
+      "id": "dos-05",
+      "rank": 1
+    },
+    {
+      "id": "peer-01",
+      "rank": 1
+    },
+    {
+      "id": "peer-02",
+      "rank": 1
+    },
+    {
+      "id": "peer-03",
+      "rank": 1
+    },
+    {
+      "id": "peer-04",
+      "rank": 2
+    },
+    {
+      "id": "peer-05",
+      "rank": null
+    }
+  ]
+}
