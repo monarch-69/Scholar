@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-09T10:09:27+00:00",
+  "generated_at": "2026-12-12T08:48:49+00:00",
   "models": {
     "primary": "gemini-3.5-flash-lite",
     "fallback": "gemini-3.6-flash",
@@ -11,35 +11,35 @@
       "label": "Correct answers (keywords)",
       "value": 0.8333333333333334,
       "unit": "ratio",
-      "n": 30,
+      "n": 6,
       "description": "Answer contains every expected key fact.",
       "ci95": [
-        0.6666666666666666,
-        0.9666666666666667
+        0.5,
+        1.0
       ]
     },
     {
       "key": "citation_precision",
       "label": "Citations on target",
-      "value": 0.931547619047619,
+      "value": 1.0,
       "unit": "ratio",
-      "n": 28,
+      "n": 5,
       "description": "Cited passages from the right paper that hold the evidence or come from the expected section.",
       "ci95": [
-        0.8571428571428571,
-        0.9880952380952381
+        1.0,
+        1.0
       ]
     },
     {
       "key": "evidence_recall",
       "label": "Evidence found",
-      "value": 0.8666666666666667,
+      "value": 0.6666666666666666,
       "unit": "ratio",
-      "n": 30,
+      "n": 6,
       "description": "The cited passages together contain all the evidence for the answer.",
       "ci95": [
-        0.7333333333333333,
-        0.9666666666666667
+        0.3333333333333333,
+        1.0
       ]
     },
     {
@@ -47,11 +47,11 @@
       "label": "Right section cited",
       "value": 0.8333333333333334,
       "unit": "ratio",
-      "n": 30,
+      "n": 6,
       "description": "At least one citation comes from the section that holds the answer.",
       "ci95": [
-        0.7,
-        0.9333333333333333
+        0.5,
+        1.0
       ]
     },
     {
@@ -68,163 +68,141 @@
       "label": "Says when it can't find it",
       "value": 1.0,
       "unit": "ratio",
-      "n": 3,
+      "n": 1,
       "description": "Questions the paper can't answer get an honest 'not in the paper'.",
-      "ci95": [
-        1.0,
-        1.0
-      ]
+      "ci95": null
     },
     {
       "key": "discovery_recall",
       "label": "Related papers found",
-      "value": 1.0,
+      "value": null,
       "unit": "ratio",
-      "n": 6,
+      "n": 0,
       "description": "Share of the expected library papers Scholar suggests for a topic.",
-      "ci95": [
-        1.0,
-        1.0
-      ]
+      "ci95": null
     },
     {
       "key": "search_hit5",
       "label": "Search: evidence in top 5",
-      "value": 0.6976744186046512,
+      "value": 0.2,
       "unit": "ratio",
-      "n": 43,
+      "n": 5,
       "description": "Semantic search within the paper returns a passage holding all the evidence in its top 5.",
       "ci95": [
-        0.5581395348837209,
-        0.8372093023255814
+        0.0,
+        0.6
       ]
     },
     {
       "key": "search_mrr",
       "label": "Search: mean reciprocal rank",
-      "value": 0.5465023994093762,
+      "value": 0.16666666666666666,
       "unit": "score",
-      "n": 43,
+      "n": 5,
       "description": "1 / rank of the first passage holding all the evidence (0 if not in the top 10).",
       "ci95": [
-        0.4271133259505353,
-        0.6622739018087855
+        0.03333333333333333,
+        0.33333333333333337
       ]
     },
     {
       "key": "library_search_hit5",
       "label": "Search: right paper in top 5",
-      "value": 0.8604651162790697,
+      "value": 1.0,
       "unit": "ratio",
-      "n": 43,
+      "n": 5,
       "description": "Library-wide search returns a passage from the right paper in its top 5.",
       "ci95": [
-        0.7441860465116279,
-        0.9534883720930233
+        1.0,
+        1.0
       ]
     },
     {
       "key": "latency_p50",
       "label": "Answer time, median",
-      "value": 3.995781679001084,
+      "value": 3.1337372069999674,
       "unit": "seconds",
-      "n": 41,
+      "n": 8,
       "description": "From sending the question to the last token.",
       "ci95": null
     },
     {
       "key": "latency_p95",
       "label": "Answer time, 95th pct",
-      "value": 10.060406888002035,
+      "value": 11.546487642950293,
       "unit": "seconds",
-      "n": 41,
+      "n": 8,
       "description": "Slowest 5% of answers take at least this long.",
       "ci95": null
     },
     {
       "key": "ttft_p50",
       "label": "First words, median",
-      "value": 3.3344643890013685,
+      "value": 2.80269752900017,
       "unit": "seconds",
-      "n": 43,
+      "n": 8,
       "description": "Time until the answer starts to appear.",
       "ci95": null
     },
     {
       "key": "error_rate",
       "label": "Errors",
-      "value": 0.4533333333333333,
+      "value": 0.1111111111111111,
       "unit": "ratio",
-      "n": 75,
+      "n": 9,
       "description": "Questions that ended in an error instead of an answer.",
       "ci95": [
-        0.3333333333333333,
-        0.5733333333333334
+        0.0,
+        0.3333333333333333
       ]
     },
     {
       "key": "fallback_rate",
       "label": "Answered by the backup model",
-      "value": 0.04878048780487805,
+      "value": 0.25,
       "unit": "ratio",
-      "n": 41,
+      "n": 8,
       "description": "The primary model was busy or failed, so the fallback answered.",
       "ci95": [
         0.0,
-        0.12195121951219512
+        0.625
       ]
-    },
-    {
-      "key": "discovery_none",
-      "label": "Admits no match",
-      "value": 0.0,
-      "unit": "ratio",
-      "n": 1,
-      "description": "Asked for a topic the library lacks, Scholar says so instead of inventing papers.",
-      "ci95": null
     }
   ],
   "by_category": [
     {
       "category": "factual",
-      "n": 16,
+      "n": 2,
       "correctness": 1.0,
-      "evidence_recall": 1.0,
-      "citation_precision": 0.9583333333333334
-    },
-    {
-      "category": "method",
-      "n": 13,
-      "correctness": 0.875,
-      "evidence_recall": 1.0,
-      "citation_precision": 0.8645833333333334
-    },
-    {
-      "category": "results",
-      "n": 14,
-      "correctness": 0.7,
-      "evidence_recall": 0.7,
-      "citation_precision": 0.9444444444444444
-    },
-    {
-      "category": "limitations",
-      "n": 9,
-      "correctness": 0.75,
-      "evidence_recall": 0.75,
+      "evidence_recall": 0.5,
       "citation_precision": 1.0
     },
     {
-      "category": "section",
+      "category": "method",
+      "n": 1,
+      "correctness": 1.0,
+      "evidence_recall": 1.0,
+      "citation_precision": 1.0
+    },
+    {
+      "category": "results",
       "n": 2,
-      "correctness": null,
-      "evidence_recall": null,
-      "citation_precision": null
+      "correctness": 0.5,
+      "evidence_recall": 0.5,
+      "citation_precision": 1.0
+    },
+    {
+      "category": "limitations",
+      "n": 1,
+      "correctness": 1.0,
+      "evidence_recall": 1.0,
+      "citation_precision": 1.0
     }
   ],
   "dataset": {
     "name": "scholar-eval",
     "version": "2.0",
-    "items": 75,
-    "papers": 9
+    "items": 9,
+    "papers": 10
   }
 }
