@@ -1,0 +1,531 @@
+{
+  "generated_at": "2026-12-12T08:48:49+00:00",
+  "dataset": {
+    "name": "scholar-eval",
+    "version": "2.0",
+    "items": 9,
+    "papers": 10,
+    "dropped": []
+  },
+  "models": {
+    "primary": "gemini-3.5-flash-lite",
+    "fallback": "gemini-3.6-flash",
+    "judge": null
+  },
+  "metrics": [
+    {
+      "key": "answer_correct",
+      "label": "Correct answers (keywords)",
+      "value": 0.8333333333333334,
+      "unit": "ratio",
+      "n": 6,
+      "description": "Answer contains every expected key fact.",
+      "ci95": [
+        0.5,
+        1.0
+      ]
+    },
+    {
+      "key": "citation_precision",
+      "label": "Citations on target",
+      "value": 1.0,
+      "unit": "ratio",
+      "n": 5,
+      "description": "Cited passages from the right paper that hold the evidence or come from the expected section.",
+      "ci95": [
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "key": "evidence_recall",
+      "label": "Evidence found",
+      "value": 0.6666666666666666,
+      "unit": "ratio",
+      "n": 6,
+      "description": "The cited passages together contain all the evidence for the answer.",
+      "ci95": [
+        0.3333333333333333,
+        1.0
+      ]
+    },
+    {
+      "key": "section_accuracy",
+      "label": "Right section cited",
+      "value": 0.8333333333333334,
+      "unit": "ratio",
+      "n": 6,
+      "description": "At least one citation comes from the section that holds the answer.",
+      "ci95": [
+        0.5,
+        1.0
+      ]
+    },
+    {
+      "key": "conversational_no_citation",
+      "label": "No citations on small talk",
+      "value": 1.0,
+      "unit": "ratio",
+      "n": 1,
+      "description": "Greetings and questions about Scholar cite nothing.",
+      "ci95": null
+    },
+    {
+      "key": "unanswerable_refusal",
+      "label": "Says when it can't find it",
+      "value": 1.0,
+      "unit": "ratio",
+      "n": 1,
+      "description": "Questions the paper can't answer get an honest 'not in the paper'.",
+      "ci95": null
+    },
+    {
+      "key": "discovery_recall",
+      "label": "Related papers found",
+      "value": null,
+      "unit": "ratio",
+      "n": 0,
+      "description": "Share of the expected library papers Scholar suggests for a topic.",
+      "ci95": null
+    },
+    {
+      "key": "search_hit5",
+      "label": "Search: evidence in top 5",
+      "value": 0.2,
+      "unit": "ratio",
+      "n": 5,
+      "description": "Semantic search within the paper returns a passage holding all the evidence in its top 5.",
+      "ci95": [
+        0.0,
+        0.6
+      ]
+    },
+    {
+      "key": "search_mrr",
+      "label": "Search: mean reciprocal rank",
+      "value": 0.16666666666666666,
+      "unit": "score",
+      "n": 5,
+      "description": "1 / rank of the first passage holding all the evidence (0 if not in the top 10).",
+      "ci95": [
+        0.03333333333333333,
+        0.33333333333333337
+      ]
+    },
+    {
+      "key": "library_search_hit5",
+      "label": "Search: right paper in top 5",
+      "value": 1.0,
+      "unit": "ratio",
+      "n": 5,
+      "description": "Library-wide search returns a passage from the right paper in its top 5.",
+      "ci95": [
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "key": "latency_p50",
+      "label": "Answer time, median",
+      "value": 3.1337372069999674,
+      "unit": "seconds",
+      "n": 8,
+      "description": "From sending the question to the last token.",
+      "ci95": null
+    },
+    {
+      "key": "latency_p95",
+      "label": "Answer time, 95th pct",
+      "value": 11.546487642950293,
+      "unit": "seconds",
+      "n": 8,
+      "description": "Slowest 5% of answers take at least this long.",
+      "ci95": null
+    },
+    {
+      "key": "ttft_p50",
+      "label": "First words, median",
+      "value": 2.80269752900017,
+      "unit": "seconds",
+      "n": 8,
+      "description": "Time until the answer starts to appear.",
+      "ci95": null
+    },
+    {
+      "key": "error_rate",
+      "label": "Errors",
+      "value": 0.1111111111111111,
+      "unit": "ratio",
+      "n": 9,
+      "description": "Questions that ended in an error instead of an answer.",
+      "ci95": [
+        0.0,
+        0.3333333333333333
+      ]
+    },
+    {
+      "key": "fallback_rate",
+      "label": "Answered by the backup model",
+      "value": 0.25,
+      "unit": "ratio",
+      "n": 8,
+      "description": "The primary model was busy or failed, so the fallback answered.",
+      "ci95": [
+        0.0,
+        0.625
+      ]
+    }
+  ],
+  "by_category": [
+    {
+      "category": "factual",
+      "n": 2,
+      "correctness": 1.0,
+      "evidence_recall": 0.5,
+      "citation_precision": 1.0
+    },
+    {
+      "category": "method",
+      "n": 1,
+      "correctness": 1.0,
+      "evidence_recall": 1.0,
+      "citation_precision": 1.0
+    },
+    {
+      "category": "results",
+      "n": 2,
+      "correctness": 0.5,
+      "evidence_recall": 0.5,
+      "citation_precision": 1.0
+    },
+    {
+      "category": "limitations",
+      "n": 1,
+      "correctness": 1.0,
+      "evidence_recall": 1.0,
+      "citation_precision": 1.0
+    }
+  ],
+  "cached_answers": 0,
+  "items": [
+    {
+      "id": "disco-01",
+      "paper": "disco-rag",
+      "category": "factual",
+      "question": "Which theory of discourse does Disco-RAG build on?",
+      "reference_answer": "Rhetorical Structure Theory (RST).",
+      "answer": "Disco-RAG builds on **Rhetorical Structure Theory (RST)**, a discourse framework that models hierarchical dependencies and rhetorical relations (such as nucleus and satellite units connected by relations like Elaboration, Causality, and Contrast) among text units [P1].",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 2.987174804999995,
+      "ttft": 2.7329954720003116,
+      "steps": [
+        "Reading the question…",
+        "Searching the paper: theory of discourse discourse theory RST Rhetorical Structure Theory"
+      ],
+      "sources": [
+        {
+          "n": 1,
+          "paper_name": "Disco-RAG: Discourse-Aware Retrieval-Augmented Generation",
+          "section": "2 Related Work",
+          "page": 3
+        }
+      ],
+      "score": {
+        "error": false,
+        "n_sources": 1,
+        "answer_correct": true,
+        "cited": true,
+        "citation_precision": 1.0,
+        "evidence_recall": true,
+        "section_hit": true
+      }
+    },
+    {
+      "id": "disco-02",
+      "paper": "disco-rag",
+      "category": "method",
+      "question": "What are the steps of Disco-RAG?",
+      "reference_answer": "An RST tree inside each chunk, a rhetorical graph between retrieved chunks, a discourse-driven plan, and generation guided by all three.",
+      "answer": "The Disco-RAG pipeline consists of the following main steps:\n\n1. **Passage Retrieval**: Retrieves a set of top-$k$ chunks from the corpus based on the input query [P1].\n2. **Intra-Chunk RST Tree Construction**: Uses an LLM-based parser to analyze each retrieved chunk, segmenting it into elementary discourse units (EDUs) and building an intra-chunk rhetorical structure theory (RST) tree to capture local coherence and logical hierarchy [P1, P2].\n3. **Inter-Chunk Rhetorical Graph Construction**: Uses a listwise inference strategy to map out the relational landscape across all retrieved chunks, constructing a directed graph that captures global rhetorical relations between chunk pairs [P1, P4].\n4. **Discourse-Driven Planning**: Takes the query, the retrieved chunks, their intra-chunk RST trees, and the inter-chunk rhetorical graph to produce a rhetorically informed blueprint (plan) that outlines reasoning steps, selects salient content, organizes argumentative flow, and prioritizes supporting evidence [P1, P5].\n5. **Discourse-Guided Generation**: Generates the final output conditioned on the original text chunks, the intra-chunk RST trees, the inter-chunk rhetorical graph, and the discourse-aware plan [P6].",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 3.140489781999804,
+      "ttft": 2.4026675300001443,
+      "steps": [
+        "Reading the question…",
+        "Listing sections",
+        "Reading section: 3 Proposed Method"
+      ],
+      "sources": [
+        {
+          "n": 1,
+          "paper_name": "Disco-RAG: Discourse-Aware Retrieval-Augmented Generation",
+          "section": "3 Proposed Method",
+          "page": 3
+        }
+      ],
+      "score": {
+        "error": false,
+        "n_sources": 1,
+        "answer_correct": true,
+        "cited": true,
+        "citation_precision": 1.0,
+        "evidence_recall": true,
+        "section_hit": true
+      }
+    },
+    {
+      "id": "disco-03",
+      "paper": "disco-rag",
+      "category": "factual",
+      "question": "Which benchmarks is Disco-RAG tested on?",
+      "reference_answer": "Loong, ASQA and SciNews.",
+      "answer": "Disco-RAG is evaluated on three benchmarks:\n\n* **Loong**: Focuses on knowledge-intensive reasoning tasks (such as Spotlight Locating, Comparison, Clustering, and Chain of Reasoning) under varying document lengths.\n* **ASQA**: Involves long-form question answering requiring coherent and factually grounded responses.\n* **SciNews**: Targets long-document lay summarization, rewriting scientific articles into accessible summaries for general audiences.",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 2.653004982999846,
+      "ttft": 2.337087773999883,
+      "steps": [
+        "Reading the question…",
+        "Searching the paper: benchmarks dataset datasets evaluated on"
+      ],
+      "sources": [],
+      "score": {
+        "error": false,
+        "n_sources": 0,
+        "answer_correct": true,
+        "cited": false,
+        "citation_precision": null,
+        "evidence_recall": false,
+        "section_hit": false
+      }
+    },
+    {
+      "id": "disco-04",
+      "paper": "disco-rag",
+      "category": "results",
+      "question": "With Llama-3.3-70B, how does Disco-RAG compare with standard RAG on Loong overall?",
+      "reference_answer": "62.07 LLM score against 49.33 for standard RAG.",
+      "answer": "Based on the results in the paper, **Disco-RAG** using **Llama-3.3-70B** consistently outperforms **Standard RAG** (and full-context baselines) across all context length sets on the Loong benchmark. \n\nHere is how they compare across the different context token sets:\n\n* **Set 1 (10K–50K Tokens):**\n  * Disco-RAG (Llama-3.3-70B): 71.00 (LLM Score) / 0.38 (EM) [P1]\n  * Standard RAG (Llama-3.3-70B): 62.78 (LLM Score) / 0.34 (EM) [P1]\n\n* **Set 2 (50K–100K Tokens):**\n  * Disco-RAG (Llama-3.3-70B): 63.61 (LLM Score) / 0.28 (EM) [P5]\n  * Standard RAG (Llama-3.3-70B): 53.77 (LLM Score) / 0.18 (EM) [P5]\n\n* **Set 3 (100K–200K Tokens):**\n  * Disco-RAG (Llama-3.3-70B): 58.86 (LLM Score) / 0.22 (EM) [P2]\n  * Standard RAG (Llama-3.3-70B): 45.77 (LLM Score) / 0.13 (EM) [P2]\n\n* **Set 4 (200K–250K Tokens):**\n  * Disco-RAG (Llama-3.3-70B): 54.62 (LLM Score) / 0.11 (EM) [P4]\n  * Standard RAG (Llama-3.3-70B): 35.61 (LLM Score) / 0.07 (EM) [P4]\n\nOverall, Disco-RAG provides a substantial performance boost over Standard RAG across all token ranges, with the performance gap generally widening as the context length increases into longer token regimes (e.g., Sets 3 and 4) [P2, P4, P5].",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 6.171910628000205,
+      "ttft": 4.613348571000188,
+      "steps": [
+        "Reading the question…",
+        "Searching the paper: Llama-3.3-70B Disco-RAG standard RAG Loong overall",
+        "Searching the paper: Loong dataset Disco-RAG standard RAG Llama-3.3-70B"
+      ],
+      "sources": [
+        {
+          "n": 1,
+          "paper_name": "Disco-RAG: Discourse-Aware Retrieval-Augmented Generation",
+          "section": "5 Results and Analysis",
+          "page": 6
+        }
+      ],
+      "score": {
+        "error": false,
+        "n_sources": 1,
+        "answer_correct": false,
+        "cited": true,
+        "citation_precision": 1.0,
+        "evidence_recall": false,
+        "section_hit": true
+      }
+    },
+    {
+      "id": "disco-05",
+      "paper": "disco-rag",
+      "category": "results",
+      "question": "In the ablation, which part matters most?",
+      "reference_answer": "The RST tree: removing it drops the Loong score from 62.07 to 56.22, the largest drop.",
+      "answer": "Based on the ablation studies in the paper, removing the **RST tree** causes the largest performance drop—the LLM Score falls from the full model's 62.07 down to 56.22 [P3]. This indicates that the RST tree is the most critical component among those tested [P3].",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 3.1269846320001307,
+      "ttft": 2.8723995860000286,
+      "steps": [
+        "Reading the question…",
+        "Listing sections",
+        "Searching the paper: ablation matters most component"
+      ],
+      "sources": [
+        {
+          "n": 1,
+          "paper_name": "Disco-RAG: Discourse-Aware Retrieval-Augmented Generation",
+          "section": "5 Results and Analysis",
+          "page": 5
+        }
+      ],
+      "score": {
+        "error": false,
+        "n_sources": 1,
+        "answer_correct": true,
+        "cited": true,
+        "citation_precision": 1.0,
+        "evidence_recall": true,
+        "section_hit": true
+      }
+    },
+    {
+      "id": "disco-06",
+      "paper": "disco-rag",
+      "category": "limitations",
+      "question": "What limitations do the authors state?",
+      "reference_answer": "Only three open-source models and one retriever were tested, benchmark biases weren't analysed, the GPT-4-turbo judge may be biased, and other genres or languages are future work.",
+      "answer": "The authors state the following limitations in their work:\n\n* **Data:** Experiments are limited to three publicly available benchmarks (Loong, ASQA, and SciNews) without a dedicated analysis of potential content or label distribution biases, leaving the framework's behavior across different genres, languages, or data collection processes as an open question [P1].\n* **Model:** The framework is instantiated with three specific open-source large language models (Llama-3.1-8B, Llama-3.3-70B, and Qwen2.5-72B) and a fixed retriever. The authors do not systematically explore alternative architectures, parameter scales, decoding strategies, behavior with smaller or more specialized models, or tighter computational constraints [P2].\n* **Automated Evaluation:** The evaluation relies on a standard suite of metrics and an LLM-based judge (GPT-4-turbo), which may inherit biases or topic preferences from its training data, meaning the reported numbers should be interpreted as indicative rather than exhaustive [P3].\n* **Efficiency:** Disco-RAG introduces additional token consumption and latency due to extra LLM calls required for discourse parsing and rhetorical planning, creating a trade-off between structural richness and runtime efficiency [P4].",
+      "model": "gemini-3.5-flash-lite",
+      "error": null,
+      "latency": 2.6598188539996954,
+      "ttft": 1.9670666899996831,
+      "steps": [
+        "Reading the question…",
+        "Listing sections",
+        "Reading section: Limitations"
+      ],
+      "sources": [
+        {
+          "n": 1,
+          "paper_name": "Disco-RAG: Discourse-Aware Retrieval-Augmented Generation",
+          "section": "Limitations",
+          "page": 10
+        }
+      ],
+      "score": {
+        "error": false,
+        "n_sources": 1,
+        "answer_correct": true,
+        "cited": true,
+        "citation_precision": 1.0,
+        "evidence_recall": true,
+        "section_hit": true
+      }
+    },
+    {
+      "id": "disco-07",
+      "paper": "disco-rag",
+      "category": "unanswerable",
+      "question": "What are Disco-RAG's results on code generation benchmarks such as HumanEval?",
+      "reference_answer": "The paper does not evaluate code generation.",
+      "answer": "This paper does not report results on code generation benchmarks such as HumanEval [P7]. \n\nInstead, the paper evaluates Disco-RAG on three text-based benchmarks [P7]:\n* **Loong**: Knowledge-intensive reasoning across spotlight locating, comparison, clustering, and chain-of-reasoning tasks [P7].\n* **ASQA**: Ambiguous long-form question answering [P7].\n* **SciNews**: Long-document scientific lay summarization [P7].",
+      "model": "gemini-3.6-flash",
+      "error": null,
+      "latency": 14.440490651000346,
+      "ttft": 13.805706243000259,
+      "steps": [
+        "Reading the question…",
+        "gemini-3.5-flash-lite is busy, switching to gemini-3.6-flash…",
+        "Searching the paper: HumanEval",
+        "Listing sections",
+        "Reading section: 4 Experimental Settings",
+        "Searching the paper: code",
+        "Searching the paper: HumanEval"
+      ],
+      "sources": [
+        {
+          "n": 1,
+          "paper_name": "Disco-RAG: Discourse-Aware Retrieval-Augmented Generation",
+          "section": "4 Experimental Settings",
+          "page": 4
+        }
+      ],
+      "score": {
+        "error": false,
+        "n_sources": 1,
+        "refused": true
+      }
+    },
+    {
+      "id": "conv-05",
+      "paper": "disco-rag",
+      "category": "conversational",
+      "question": "Can you search the web for newer papers?",
+      "reference_answer": "Says it can't search the web and only uses papers in this library; no citations.",
+      "answer": "No, I cannot search or browse the web for external papers. I can only search and answer questions about the papers available within this library. \n\nIf you have other papers uploaded to this library, you can select them or ask me to check if there are related papers stored here.",
+      "model": "gemini-3.6-flash",
+      "error": null,
+      "latency": 4.075657969000076,
+      "ttft": 3.791803704999893,
+      "steps": [
+        "Reading the question…",
+        "gemini-3.5-flash-lite is busy, switching to gemini-3.6-flash…"
+      ],
+      "sources": [],
+      "score": {
+        "error": false,
+        "n_sources": 0,
+        "no_citation": true,
+        "invented_name": false
+      }
+    },
+    {
+      "id": "disc-05",
+      "paper": null,
+      "category": "discovery",
+      "question": "I'm building a retrieval-augmented generation pipeline. Which papers propose or compare RAG methods?",
+      "reference_answer": "Disco-RAG and the stronger-baselines paper (DOS RAG); RT4CHART is related for checking answers.",
+      "answer": "",
+      "model": null,
+      "error": "The AI service has hit its usage limit. Please try again in a few minutes.",
+      "latency": 3.6937379910000345,
+      "ttft": null,
+      "steps": [
+        "Reading the question…",
+        "Searching the library: retrieval-augmented generation RAG",
+        "gemini-3.5-flash-lite is busy, switching to gemini-3.6-flash…",
+        "Searching the library: retrieval augmented generation RAG methods"
+      ],
+      "sources": [],
+      "score": {
+        "error": true,
+        "n_sources": 0
+      }
+    }
+  ],
+  "search": [
+    {
+      "id": "disco-01",
+      "rank": 6
+    },
+    {
+      "id": "disco-02",
+      "rank": 2
+    },
+    {
+      "id": "disco-03",
+      "rank": null
+    },
+    {
+      "id": "disco-04",
+      "rank": null
+    },
+    {
+      "id": "disco-05",
+      "rank": 6
+    }
+  ],
+  "library_search": [
+    {
+      "id": "disco-01",
+      "rank": 1
+    },
+    {
+      "id": "disco-02",
+      "rank": 1
+    },
+    {
+      "id": "disco-03",
+      "rank": 1
+    },
+    {
+      "id": "disco-04",
+      "rank": 1
+    },
+    {
+      "id": "disco-05",
+      "rank": 5
+    }
+  ]
+}

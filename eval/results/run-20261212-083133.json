@@ -1,0 +1,194 @@
+{
+  "generated_at": "2026-12-12T08:31:33+00:00",
+  "dataset": {
+    "name": "scholar-eval",
+    "version": "2.0",
+    "items": 0,
+    "papers": 9,
+    "dropped": [
+      {
+        "id": "disco-01",
+        "reason": "paper not indexed"
+      },
+      {
+        "id": "disco-02",
+        "reason": "paper not indexed"
+      },
+      {
+        "id": "disco-03",
+        "reason": "paper not indexed"
+      },
+      {
+        "id": "disco-04",
+        "reason": "paper not indexed"
+      },
+      {
+        "id": "disco-05",
+        "reason": "paper not indexed"
+      },
+      {
+        "id": "disco-06",
+        "reason": "paper not indexed"
+      },
+      {
+        "id": "disco-07",
+        "reason": "paper not indexed"
+      },
+      {
+        "id": "conv-05",
+        "reason": "paper not indexed"
+      },
+      {
+        "id": "disc-05",
+        "reason": "an expected paper is not indexed"
+      }
+    ]
+  },
+  "models": {
+    "primary": "gemini-3.5-flash-lite",
+    "fallback": "gemini-3.6-flash",
+    "judge": null
+  },
+  "metrics": [
+    {
+      "key": "answer_correct",
+      "label": "Correct answers (keywords)",
+      "value": null,
+      "unit": "ratio",
+      "n": 0,
+      "description": "Answer contains every expected key fact.",
+      "ci95": null
+    },
+    {
+      "key": "citation_precision",
+      "label": "Citations on target",
+      "value": null,
+      "unit": "ratio",
+      "n": 0,
+      "description": "Cited passages from the right paper that hold the evidence or come from the expected section.",
+      "ci95": null
+    },
+    {
+      "key": "evidence_recall",
+      "label": "Evidence found",
+      "value": null,
+      "unit": "ratio",
+      "n": 0,
+      "description": "The cited passages together contain all the evidence for the answer.",
+      "ci95": null
+    },
+    {
+      "key": "section_accuracy",
+      "label": "Right section cited",
+      "value": null,
+      "unit": "ratio",
+      "n": 0,
+      "description": "At least one citation comes from the section that holds the answer.",
+      "ci95": null
+    },
+    {
+      "key": "conversational_no_citation",
+      "label": "No citations on small talk",
+      "value": null,
+      "unit": "ratio",
+      "n": 0,
+      "description": "Greetings and questions about Scholar cite nothing.",
+      "ci95": null
+    },
+    {
+      "key": "unanswerable_refusal",
+      "label": "Says when it can't find it",
+      "value": null,
+      "unit": "ratio",
+      "n": 0,
+      "description": "Questions the paper can't answer get an honest 'not in the paper'.",
+      "ci95": null
+    },
+    {
+      "key": "discovery_recall",
+      "label": "Related papers found",
+      "value": null,
+      "unit": "ratio",
+      "n": 0,
+      "description": "Share of the expected library papers Scholar suggests for a topic.",
+      "ci95": null
+    },
+    {
+      "key": "search_hit5",
+      "label": "Search: evidence in top 5",
+      "value": null,
+      "unit": "ratio",
+      "n": 0,
+      "description": "Semantic search within the paper returns a passage holding all the evidence in its top 5.",
+      "ci95": null
+    },
+    {
+      "key": "search_mrr",
+      "label": "Search: mean reciprocal rank",
+      "value": null,
+      "unit": "score",
+      "n": 0,
+      "description": "1 / rank of the first passage holding all the evidence (0 if not in the top 10).",
+      "ci95": null
+    },
+    {
+      "key": "library_search_hit5",
+      "label": "Search: right paper in top 5",
+      "value": null,
+      "unit": "ratio",
+      "n": 0,
+      "description": "Library-wide search returns a passage from the right paper in its top 5.",
+      "ci95": null
+    },
+    {
+      "key": "latency_p50",
+      "label": "Answer time, median",
+      "value": null,
+      "unit": "seconds",
+      "n": 0,
+      "description": "From sending the question to the last token.",
+      "ci95": null
+    },
+    {
+      "key": "latency_p95",
+      "label": "Answer time, 95th pct",
+      "value": null,
+      "unit": "seconds",
+      "n": 0,
+      "description": "Slowest 5% of answers take at least this long.",
+      "ci95": null
+    },
+    {
+      "key": "ttft_p50",
+      "label": "First words, median",
+      "value": null,
+      "unit": "seconds",
+      "n": 0,
+      "description": "Time until the answer starts to appear.",
+      "ci95": null
+    },
+    {
+      "key": "error_rate",
+      "label": "Errors",
+      "value": null,
+      "unit": "ratio",
+      "n": 0,
+      "description": "Questions that ended in an error instead of an answer.",
+      "ci95": null
+    },
+    {
+      "key": "fallback_rate",
+      "label": "Answered by the backup model",
+      "value": null,
+      "unit": "ratio",
+      "n": 0,
+      "description": "The primary model was busy or failed, so the fallback answered.",
+      "ci95": null
+    }
+  ],
+  "by_category": [],
+  "cached_answers": 0,
+  "items": [],
+  "search": [],
+  "library_search": []
+}
